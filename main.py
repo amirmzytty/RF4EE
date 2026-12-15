@@ -64,13 +64,14 @@ TON_FRIENDLY_RE = re.compile(r"^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$")
 TON_RAW_RE = re.compile(r"^(0|-1):[a-fA-F0-9]{64}$")
 
 DEFAULT_CONFIG = {
-    "bot_name": "Dark Airdrop",
-    "bot_name_fa": "ایردراپ دارک",
+    "bot_name": "Dark Token",
+    "bot_name_fa": "دارک توکن",
     "mining_rate_per_gh": "1",
     "starting_gh": "1",
     "cycle_hours": "24",
     "ref_reward_dark": "50",
     "ref_reward_gh": "1",
+    "wallet_task_reward_gh": "10",
     "min_withdrawal": "1000",
     "daily_rewards": "[5, 8, 15, 20, 30, 40, 50]",
     "force_join_enabled": "1",
@@ -194,6 +195,16 @@ async def init_db():
             );
             """
         )
+        # Safe schema upgrades for existing Render SQLite DBs (preserves all user data)
+        for col_sql in [
+            "ALTER TABLE users ADD COLUMN ton_wallet_locked_at REAL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN wallet_task_claimed INTEGER DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN miner_full_notified INTEGER DEFAULT 0",
+        ]:
+            try:
+                await db.execute(col_sql)
+            except Exception:
+                pass
         for k, v in DEFAULT_CONFIG.items():
             await db.execute("INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)", (k, v))
         await db.commit()
@@ -359,7 +370,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ]
     )
     await update.message.reply_text(
-        "🌑 <b>ایردراپ دارک | Dark Airdrop</b>\n\n"
+        "🌑 <b>دارک توکن | Dark Token</b>\n\n"
         "زبان ربات را انتخاب کنید:\n"
         "Choose the bot language:",
         parse_mode="HTML",
@@ -374,13 +385,13 @@ async def send_miniapp_button(query_or_msg, lang: str, ref_code: str = ""):
             "✅ زبان فارسی انتخاب شد!\n\n"
             "🚀 حالا برای استفاده از ربات وارد مینی اپ شوید:"
         )
-        btn_label = "🚀 ورود به مینی اپ دارک"
+        btn_label = "🚀 ورود به مینی اپ دارک توکن"
     else:
         text = (
             "✅ English selected!\n\n"
             "🚀 Now enter the Mini App to use the bot:"
         )
-        btn_label = "🚀 Launch Dark Mini App"
+        btn_label = "🚀 Launch Dark Token"
 
     kb = InlineKeyboardMarkup(
         [
@@ -409,7 +420,7 @@ def admin_keyboard() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton("🎁 7. پاداش زیرمجموعه DARK", callback_data="adm:set_ref_dark"),
-                InlineKeyboardButton("⚡ 8. پاداش زیرمجموعه GH", callback_data="adm:set_ref_gh"),
+                InlineKeyboardButton("⚡ 8. افزایش/کاهش GH رفرال", callback_data="adm:set_ref_gh"),
             ],
             [
                 InlineKeyboardButton("💰 9. حداقل برداشت", callback_data="adm:set_min_wd"),
@@ -820,6 +831,24 @@ def build_web_app(bot_app: Application) -> web.Application:
             claims = {r[0] for r in await db.execute_fetchall("SELECT task_id FROM task_claims WHERE user_tg_id=?", (user["tg_id"],))}
             wds = [dict(r) for r in await db.execute_fetchall("SELECT * FROM withdrawals WHERE user_tg_id=? ORDER BY id DESC", (user["tg_id"],))]
             refs = [dict(r) for r in await db.execute_fetchall("SELECT tg_id, first_name, ref_awarded, channels_verified, captcha_verified FROM users WHERE referred_by=?", (user["tg_id"],))]
+            all_u = await db.execute_fetchall("SELECT tg_id, first_name, gh_power, balance_dark, total_mined, miner_active FROM users ORDER BY gh_power DESC, total_mined DESC")
+
+        network_stats = {
+            "total_users": len(all_u),
+            "active_miners": sum(1 for r in all_u if r["miner_active"]),
+            "total_gh": round(sum(float(r["gh_power"] or 0) for r in all_u), 1),
+            "total_dark": round(sum(float(r["balance_dark"] or 0) for r in all_u), 1),
+        }
+        leaderboard = [
+            {
+                "rank": idx + 1,
+                "first_name": r["first_name"] or "Miner",
+                "gh_power": float(r["gh_power"] or 1),
+                "total_mined": round(float(r["total_mined"] or 0), 1),
+                "is_me": int(r["tg_id"]) == int(user["tg_id"]),
+            }
+            for idx, r in enumerate(all_u[:6])
+        ]
 
         daily_rewards = json.loads(cfg.get("daily_rewards", "[5,8,15,20,30,40,50]"))
         rem_daily = max(0, int((float(user["last_checkin_at"]) + 86400) - now_ts())) if user["last_checkin_at"] else 0
@@ -830,6 +859,7 @@ def build_web_app(bot_app: Application) -> web.Application:
                 "mining_rate_per_gh": float(cfg.get("mining_rate_per_gh", "1")),
                 "ref_reward_dark": float(cfg.get("ref_reward_dark", "50")),
                 "ref_reward_gh": float(cfg.get("ref_reward_gh", "1")),
+                "wallet_task_reward_gh": float(cfg.get("wallet_task_reward_gh", "10")),
                 "min_withdrawal": float(cfg.get("min_withdrawal", "1000")),
                 "daily_rewards": daily_rewards,
                 "force_join_enabled": cfg.get("force_join_enabled") == "1",
@@ -838,6 +868,8 @@ def build_web_app(bot_app: Application) -> web.Application:
             },
             "user": user,
             "miner": miner,
+            "network_stats": network_stats,
+            "leaderboard": leaderboard,
             "daily": {
                 "rewards": daily_rewards,
                 "streak_day": int(user["streak_day"]),
@@ -899,9 +931,53 @@ def build_web_app(bot_app: Application) -> web.Application:
             await db.commit()
         return web.json_response({"ok": True})
 
+    async def handle_wallet_register(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        if user.get("ton_wallet"):
+            return web.json_response({"error": "کیف پول شما قبلا ثبت شده و غیرقابل تغییر است / Wallet is already locked."}, status=400)
+        body = await req.json()
+        wallet = str(body.get("ton_wallet") or "").strip()
+        if not valid_ton_wallet(wallet):
+            return web.json_response({"error": "آدرس کیف پول تون (TON) نامعتبر است / Invalid TON address."}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            dup = await (await db.execute("SELECT tg_id FROM users WHERE ton_wallet=? AND tg_id!=?", (wallet, user["tg_id"]))).fetchone()
+            if dup:
+                return web.json_response({"error": "این آدرس کیف پول قبلا توسط کاربر دیگری ثبت شده است / Duplicate wallet!"}, status=409)
+            await db.execute(
+                "UPDATE users SET ton_wallet=?, ton_wallet_locked_at=? WHERE tg_id=?",
+                (wallet, now_ts(), user["tg_id"]),
+            )
+            await db.commit()
+        return web.json_response({"ok": True, "ton_wallet": wallet, "bonus_gh": float(cfg.get("wallet_task_reward_gh", "10"))})
+
+    async def handle_wallet_bonus(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        if not user.get("ton_wallet"):
+            return web.json_response({"error": "ابتدا کیف پول TON خود را در بخش حساب من ثبت کنید!"}, status=400)
+        if user.get("wallet_task_claimed"):
+            return web.json_response({"error": "پاداش ثبت ولت قبلا دریافت شده است!"}, status=400)
+        bonus_gh = float(cfg.get("wallet_task_reward_gh", "10"))
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE users SET wallet_task_claimed=1, gh_power=gh_power+? WHERE tg_id=? AND wallet_task_claimed=0",
+                (bonus_gh, user["tg_id"]),
+            )
+            await db.commit()
+        return web.json_response({"ok": True, "bonus_gh": bonus_gh})
+
     async def handle_miner_start(req):
         cfg = await get_cfg()
         user = await resolve_api_user(req, bot_app)
+        if not user.get("ton_wallet"):
+            return web.json_response(
+                {
+                    "code": "WALLET_REQUIRED",
+                    "error": "اول باید آدرس کیف پول TON خود را در بخش حساب کاربری ثبت کنید / Register your TON wallet first!",
+                },
+                status=400,
+            )
         miner = compute_miner(user, cfg)
         if miner["is_full"]:
             return web.json_response({"error": "Tank is full! Claim first."}, status=400)
@@ -911,7 +987,7 @@ def build_web_app(bot_app: Application) -> web.Application:
         ref_credited = False
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "UPDATE users SET miner_active=1, miner_started_at=?, miner_ever_started=1 WHERE tg_id=?",
+                "UPDATE users SET miner_active=1, miner_started_at=?, miner_ever_started=1, miner_full_notified=0 WHERE tg_id=?",
                 (now_ts(), user["tg_id"]),
             )
             # Credit referrer strictly AFTER joining channels + solving captcha + starting miner!
@@ -947,7 +1023,7 @@ def build_web_app(bot_app: Application) -> web.Application:
             return web.json_response({"error": "Nothing to claim"}, status=400)
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "UPDATE users SET balance_dark=balance_dark+?, total_mined=total_mined+?, miner_active=0, miner_started_at=0 WHERE tg_id=?",
+                "UPDATE users SET balance_dark=balance_dark+?, total_mined=total_mined+?, miner_active=0, miner_started_at=0, miner_full_notified=0 WHERE tg_id=?",
                 (amt, amt, user["tg_id"]),
             )
             await db.commit()
@@ -992,20 +1068,20 @@ def build_web_app(bot_app: Application) -> web.Application:
     async def handle_withdraw(req):
         cfg = await get_cfg()
         user = await resolve_api_user(req, bot_app)
+        wallet = str(user.get("ton_wallet") or "").strip()
+        if not wallet or not valid_ton_wallet(wallet):
+            return web.json_response({"error": "ابتدا آدرس کیف پول TON خود را در حساب من ثبت کنید!"}, status=400)
         body = await req.json()
         amt = float(body.get("amount_dark") or 0)
-        wallet = str(body.get("ton_wallet") or "").strip()
         min_wd = float(cfg.get("min_withdrawal", "1000"))
-        if not valid_ton_wallet(wallet):
-            return web.json_response({"error": "Invalid TON wallet address"}, status=400)
         if amt < min_wd:
             return web.json_response({"error": f"Minimum withdrawal is {min_wd} DARK"}, status=400)
         if amt > float(user["balance_dark"]):
             return web.json_response({"error": "Insufficient balance"}, status=400)
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "UPDATE users SET balance_dark=balance_dark-?, ton_wallet=? WHERE tg_id=?",
-                (amt, wallet, user["tg_id"]),
+                "UPDATE users SET balance_dark=balance_dark-? WHERE tg_id=?",
+                (amt, user["tg_id"]),
             )
             cur = await db.execute(
                 "INSERT INTO withdrawals (user_tg_id, amount_dark, ton_wallet, status, created_at) VALUES (?,?,?,'pending',?)",
@@ -1038,6 +1114,8 @@ def build_web_app(bot_app: Application) -> web.Application:
     app.router.add_post("/api/verify_channels", handle_verify_channels)
     app.router.add_get("/api/captcha", handle_captcha_get)
     app.router.add_post("/api/captcha", handle_captcha_post)
+    app.router.add_post("/api/wallet", handle_wallet_register)
+    app.router.add_post("/api/tasks/wallet_bonus", handle_wallet_bonus)
     app.router.add_post("/api/miner/start", handle_miner_start)
     app.router.add_post("/api/miner/claim", handle_miner_claim)
     app.router.add_post("/api/tasks/daily", handle_daily)
@@ -1113,9 +1191,43 @@ async def main():
     await site.start()
     logger.info("Dark Airdrop running on port %s as @%s", PORT, BOT_USERNAME)
 
+    async def miner_full_reminder_loop():
+        """Every 60s checks active miners whose 24h tank filled up and sends Telegram reminder."""
+        while True:
+            await asyncio.sleep(60)
+            try:
+                cfg = await get_cfg()
+                async with aiosqlite.connect(DB_PATH) as db:
+                    db.row_factory = aiosqlite.Row
+                    rows = await db.execute_fetchall(
+                        "SELECT * FROM users WHERE miner_active=1 AND miner_full_notified=0"
+                    )
+                    for r in rows:
+                        u = dict(r)
+                        m = compute_miner(u, cfg)
+                        if not m["is_full"]:
+                            continue
+                        await db.execute(
+                            "UPDATE users SET miner_active=0, miner_full_notified=1 WHERE tg_id=?",
+                            (u["tg_id"],),
+                        )
+                        await db.commit()
+                        txt = (
+                            f"⛏ <b>Your Dark Token Miner Tank is Full!</b>\n\nCollected: <b>{m['capacity']:.2f} DARK</b>\nOpen the Mini App to claim and restart!"
+                            if u.get("language") == "en"
+                            else f"⛏ <b>مخزن ماینر دارک توکن شما پر شد!</b>\n\nمقدار جمع‌شده: <b>{m['capacity']:.2f} DARK</b>\nماینر خودکار متوقف شده است. وارد مینی اپ شوید و توکن‌ها را دریافت کنید!"
+                        )
+                        try:
+                            await bot_app.bot.send_message(chat_id=int(u["tg_id"]), text=txt, parse_mode="HTML")
+                        except Exception as se:
+                            logger.warning("Full tank notify failed for %s: %s", u["tg_id"], se)
+            except Exception as e:
+                logger.warning("miner_full_reminder_loop error: %s", e)
+
     bg_tasks = [
         asyncio.create_task(keepalive_loop()),
         asyncio.create_task(auto_backup_loop(bot_app)),
+        asyncio.create_task(miner_full_reminder_loop()),
     ]
 
     try:
