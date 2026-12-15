@@ -38,6 +38,8 @@ from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     WebAppInfo,
+    BotCommand,
+    MenuButtonWebApp,
 )
 from telegram.ext import (
     Application,
@@ -141,11 +143,14 @@ DEFAULT_CONFIG = {
     "mining_rate_per_gh": "1",
     "starting_gh": "1",
     "cycle_hours": "24",
-    "ref_reward_dark": "50",
-    "ref_reward_gh": "1",
+    "ref_reward_dark": "100",
+    "ref_reward_gh": "3",
     "wallet_task_reward_gh": "10",
     "min_withdrawal": "1000",
     "daily_rewards": "[5, 8, 15, 20, 30, 40, 50]",
+    "welcome_msg_fa": "🔥 به دارک توکن خوش آمدید!\n\nبرای شروع استخراج، دریافت پاداش روزانه، باز کردن باکس شانسی و دعوت از دوستان، وارد مینی اپ شوید یا به جامعه ما بپیوندید:",
+    "welcome_msg_en": "🔥 Welcome to Dark Token!\n\nLaunch the Mini App to mine DARK, claim daily streaks, open Lucky Boxes, and invite friends — or join our community below:",
+    "community_url": "https://t.me/DarkTokenCommunity",
     "force_join_enabled": "1",
     "captcha_enabled": "1",
     "maintenance_mode": "0",
@@ -320,6 +325,16 @@ async def init_db():
                 pass
         for k, v in DEFAULT_CONFIG.items():
             await db.execute("INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)", (k, v))
+        # Upgrade default ref rewards only once if still untouched at old 50/1 values
+        await db.execute(
+            "INSERT OR IGNORE INTO config (key, value) VALUES ('ref_v2_migrated', '0')"
+        )
+        cur_m = await db.execute("SELECT value FROM config WHERE key='ref_v2_migrated'")
+        m_row = await cur_m.fetchone()
+        if m_row and m_row[0] == "0":
+            await db.execute("UPDATE config SET value='100' WHERE key='ref_reward_dark' AND value='50'")
+            await db.execute("UPDATE config SET value='3' WHERE key='ref_reward_gh' AND value='1'")
+            await db.execute("UPDATE config SET value='1' WHERE key='ref_v2_migrated'")
         await db.commit()
 
 
@@ -341,34 +356,53 @@ async def set_cfg(key: str, value: str):
 async def get_or_create_user(tg_id: int, first_name="User", username="", ref_code_param=""):
     cfg = await get_cfg()
     start_gh = float(cfg.get("starting_gh", "1"))
+    tg_id = int(tg_id)
+    safe_name = (first_name or "User")[:64]
+    safe_user = (username or "")[:64]
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,))
         row = await cur.fetchone()
         if row:
+            # Keep user's display name/username fresh
+            if (safe_name and row["first_name"] != safe_name) or (safe_user != (row["username"] or "")):
+                await db.execute(
+                    "UPDATE users SET first_name=?, username=? WHERE tg_id=?",
+                    (safe_name, safe_user, tg_id),
+                )
+                await db.commit()
+                cur = await db.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,))
+                row = await cur.fetchone()
             return dict(row)
 
+        # Robust referral lookup: supports ref_123, ref_DK123, DK123, 123, lowercase/whitespace
         ref_by = None
         if ref_code_param:
-            clean = ref_code_param.replace("ref_", "").strip()
+            raw_ref = BIDI_RE.sub("", str(ref_code_param))
+            clean = re.sub(r"^ref_", "", raw_ref, flags=re.I).strip()
+            numeric_part = re.sub(r"^DK", "", clean, flags=re.I).strip()
             rcur = await db.execute(
-                "SELECT tg_id FROM users WHERE ref_code=? OR CAST(tg_id AS TEXT)=?",
-                (clean, clean),
+                "SELECT tg_id FROM users WHERE UPPER(ref_code)=UPPER(?) OR UPPER(ref_code)=UPPER(?) OR CAST(tg_id AS TEXT)=?",
+                (clean, f"DK{numeric_part}", numeric_part),
             )
             rrow = await rcur.fetchone()
             if rrow and int(rrow["tg_id"]) != tg_id:
                 ref_by = int(rrow["tg_id"])
+                logger.info("New referral start: user=%s referred_by=%s (param=%s)", tg_id, ref_by, ref_code_param)
+            else:
+                logger.info("Referral param not matched or self-ref: user=%s param=%s", tg_id, ref_code_param)
 
         my_code = f"DK{tg_id}"
         await db.execute(
-            """INSERT INTO users
+            """INSERT OR IGNORE INTO users
                (tg_id, first_name, username, ref_code, referred_by, gh_power, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (tg_id, first_name or "User", username or "", my_code, ref_by, start_gh, now_ts()),
+            (tg_id, safe_name, safe_user, my_code, ref_by, start_gh, now_ts()),
         )
         await db.commit()
         cur = await db.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,))
-        return dict(await cur.fetchone())
+        created = await cur.fetchone()
+        return dict(created)
 
 
 async def build_backup_json() -> tuple[str, int, float]:
@@ -483,61 +517,167 @@ def compute_miner(user: dict, cfg: dict) -> dict:
 
 
 # ============================================================
-# TELEGRAM BOT HANDLERS (/start, language, Mini App, /admin 20 features)
+# TELEGRAM BOT HANDLERS (/start, /app, language once, Mini App + Community, /admin paginated)
 # ============================================================
-async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    tg_user = update.effective_user
-    if not tg_user:
-        return
-    ref_param = context.args[0] if context.args else ""
-    user = await get_or_create_user(tg_user.id, tg_user.first_name, tg_user.username or "", ref_param)
-    if user["is_banned"]:
-        await update.message.reply_text("⛔ حساب شما مسدود شده است / Your account is banned.")
-        return
+def build_home_markup_and_text(lang: str, cfg: dict) -> tuple[str, InlineKeyboardMarkup]:
+    """Returns admin-configurable welcome message + Launch Mini App & Community buttons."""
+    lang = "en" if lang == "en" else "fa"
+    if lang == "fa":
+        text = cfg.get("welcome_msg_fa") or DEFAULT_CONFIG["welcome_msg_fa"]
+        app_label = "🚀 ورود به مینی اپ"
+        comm_label = "🌐 جامعه"
+    else:
+        text = cfg.get("welcome_msg_en") or DEFAULT_CONFIG["welcome_msg_en"]
+        app_label = "🚀 Launch Mini App"
+        comm_label = "🌐 Community"
+
+    comm_url = (cfg.get("community_url") or DEFAULT_CONFIG["community_url"]).strip()
+    if comm_url.startswith("@"):
+        comm_url = f"https://t.me/{comm_url.lstrip('@')}"
+    elif not comm_url.startswith("http"):
+        comm_url = f"https://t.me/{comm_url}"
+
+    # Telegram strictly requires HTTPS for WebAppInfo URLs; fallback safely if unset
+    if APP_URL and APP_URL.startswith("https://"):
+        app_btn = InlineKeyboardButton(app_label, web_app=WebAppInfo(url=f"{APP_URL}?lang={lang}"))
+    elif APP_URL and APP_URL.startswith("http://"):
+        app_btn = InlineKeyboardButton(app_label, url=f"{APP_URL}?lang={lang}")
+    else:
+        app_btn = InlineKeyboardButton(app_label, callback_data="no_url_warn")
 
     kb = InlineKeyboardMarkup(
         [
-            [
-                InlineKeyboardButton("🇮🇷 فارسی", callback_data="lang:fa"),
-                InlineKeyboardButton("🇬🇧 English", callback_data="lang:en"),
-            ]
+            [app_btn],
+            [InlineKeyboardButton(comm_label, url=comm_url)],
         ]
     )
-    await update.message.reply_text(
-        "🌑 <b>دارک توکن | Dark Token</b>\n\n"
-        "زبان ربات را انتخاب کنید:\n"
-        "Choose the bot language:",
-        parse_mode="HTML",
-        reply_markup=kb,
-    )
+    return text, kb
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        tg_user = update.effective_user
+        msg = update.effective_message
+        if not tg_user or not msg:
+            return
+
+        # Parse referral parameter from context.args OR raw command text
+        ref_param = ""
+        if context.args:
+            ref_param = context.args[0]
+        elif msg.text and " " in msg.text:
+            ref_param = msg.text.split(None, 1)[1].strip()
+
+        logger.info("/start received from tg_id=%s ref_param=%r", tg_user.id, ref_param)
+        user = await get_or_create_user(
+            tg_user.id,
+            tg_user.first_name or "User",
+            tg_user.username or "",
+            ref_param,
+        )
+        if user.get("is_banned"):
+            await msg.reply_text("⛔ حساب شما مسدود شده است / Your account is banned.")
+            return
+
+        # Notify referrer gently that a friend started via their link (reward credits after gates + miner ON)
+        if ref_param and user.get("referred_by") and not user.get("ref_awarded") and not user.get("language"):
+            try:
+                cfg_n = await get_cfg()
+                await context.bot.send_message(
+                    chat_id=int(user["referred_by"]),
+                    text=(
+                        f"👤 کاربر جدید <b>{user.get('first_name') or 'Friend'}</b> با لینک دعوت شما وارد ربات شد!\n"
+                        f"⏳ به محض عضویت در کانال‌ها، حل کپچا، ثبت ولت و روشن کردن ماینر، "
+                        f"<b>+{cfg_n.get('ref_reward_dark','100')} DARK و +{cfg_n.get('ref_reward_gh','3')} GH</b> دریافت می‌کنید."
+                    ),
+                    parse_mode="HTML",
+                )
+            except Exception as ne:
+                logger.warning("Could not notify referrer: %s", ne)
+
+        # FIRST-TIME ONLY language selector; subsequent /start goes directly to Welcome + Mini App + Community!
+        existing_lang = (user.get("language") or "").strip()
+        if existing_lang in ("fa", "en"):
+            cfg = await get_cfg()
+            text, kb = build_home_markup_and_text(existing_lang, cfg)
+            await msg.reply_text(text, parse_mode="HTML", reply_markup=kb)
+            return
+
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("🇮🇷 فارسی", callback_data="lang:fa"),
+                    InlineKeyboardButton("🇬🇧 English", callback_data="lang:en"),
+                ]
+            ]
+        )
+        await msg.reply_text(
+            "🌑 <b>دارک توکن | Dark Token</b>\n\n"
+            "زبان ربات را انتخاب کنید:\n"
+            "Choose the bot language:",
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
+    except Exception as e:
+        logger.exception("cmd_start error: %s", e)
+        try:
+            if update.effective_message:
+                await update.effective_message.reply_text(
+                    "⚠️ خطایی رخ داد، لطفا چند ثانیه دیگر دوباره /start را بزنید."
+                )
+        except Exception:
+            pass
+
+
+async def cmd_app(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    tg_user = update.effective_user
+    msg = update.effective_message
+    if not tg_user or not msg:
+        return
+    user = await get_or_create_user(tg_user.id, tg_user.first_name or "User", tg_user.username or "")
+    cfg = await get_cfg()
+    lang = user.get("language") if user.get("language") in ("fa", "en") else "fa"
+    text, kb = build_home_markup_and_text(lang, cfg)
+    await msg.reply_text(text, parse_mode="HTML", reply_markup=kb)
 
 
 async def send_miniapp_button(query_or_msg, lang: str, ref_code: str = ""):
-    url = APP_URL if APP_URL else "https://example.com"
-    if lang == "fa":
-        text = (
-            "✅ زبان فارسی انتخاب شد!\n\n"
-            "🚀 حالا برای استفاده از ربات وارد مینی اپ شوید:"
-        )
-        btn_label = "🚀 ورود به مینی اپ دارک توکن"
-    else:
-        text = (
-            "✅ English selected!\n\n"
-            "🚀 Now enter the Mini App to use the bot:"
-        )
-        btn_label = "🚀 Launch Dark Token"
-
-    kb = InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton(btn_label, web_app=WebAppInfo(url=f"{url}?lang={lang}"))],
-            [InlineKeyboardButton("🌐 تغییر زبان / Language", callback_data="lang:reset")],
-        ]
-    )
+    cfg = await get_cfg()
+    text, kb = build_home_markup_and_text(lang, cfg)
     await query_or_msg.edit_message_text(text, parse_mode="HTML", reply_markup=kb)
 
 
-def admin_keyboard() -> InlineKeyboardMarkup:
-    """20 practical admin capabilities organized cleanly in inline glass buttons."""
+def admin_keyboard(page: int = 1) -> InlineKeyboardMarkup:
+    """Page 1: 20 core capabilities + Next Page. Page 2: extra capabilities + Prev Page."""
+    if page == 2:
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("📝 21. متن خوش‌آمد فارسی", callback_data="adm:set_wlc_fa"),
+                    InlineKeyboardButton("📝 22. متن خوش‌آمد انگلیسی", callback_data="adm:set_wlc_en"),
+                ],
+                [
+                    InlineKeyboardButton("🌐 23. لینک دکمه جامعه", callback_data="adm:set_comm_url"),
+                    InlineKeyboardButton("💼 24. پاداش ثبت ولت (GH)", callback_data="adm:set_wallet_gh"),
+                ],
+                [
+                    InlineKeyboardButton("🎟 25. ساخت کد هدیه جدید", callback_data="adm:gc_new"),
+                    InlineKeyboardButton("📋 26. مدیریت کدهای هدیه", callback_data="adm:gc_list"),
+                ],
+                [
+                    InlineKeyboardButton("🔎 27. پروفایل کامل کاربر", callback_data="adm:user_info"),
+                    InlineKeyboardButton("🔓 28. آنلاک ولت / ریست تایمر", callback_data="adm:reset_user"),
+                ],
+                [
+                    InlineKeyboardButton("🏆 29. برترین‌ها و واریزی‌ها", callback_data="adm:top_payouts"),
+                    InlineKeyboardButton("🔔 30. یادآوری ماینرهای پر", callback_data="adm:notify_full"),
+                ],
+                [
+                    InlineKeyboardButton("➡️ صفحه قبلی (۱ از ۲)", callback_data="adm:page:1"),
+                ],
+            ]
+        )
+
     return InlineKeyboardMarkup(
         [
             [
@@ -554,7 +694,7 @@ def admin_keyboard() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton("🎁 7. پاداش زیرمجموعه DARK", callback_data="adm:set_ref_dark"),
-                InlineKeyboardButton("⚡ 8. افزایش/کاهش GH رفرال", callback_data="adm:set_ref_gh"),
+                InlineKeyboardButton("⚡ 8. پاداش زیرمجموعه GH", callback_data="adm:set_ref_gh"),
             ],
             [
                 InlineKeyboardButton("💰 9. حداقل برداشت", callback_data="adm:set_min_wd"),
@@ -581,8 +721,7 @@ def admin_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("♻️ 20. بازگردانی بکاپ / CSV", callback_data="adm:restore_info"),
             ],
             [
-                InlineKeyboardButton("🎟 ساخت کد هدیه جدید", callback_data="adm:gc_new"),
-                InlineKeyboardButton("📋 مدیریت کدهای هدیه", callback_data="adm:gc_list"),
+                InlineKeyboardButton("صفحه بعدی (۲ از ۲) ⬅️", callback_data="adm:page:2"),
             ],
         ]
     )
@@ -593,12 +732,13 @@ async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     ADMIN_INPUT_STATE.pop(ADMIN_ID, None)
     cfg = await get_cfg()
-    await update.message.reply_text(
-        f"🛡 <b>پنل مدیریت حرفه‌ای ایردراپ دارک (۲۰ قابلیت)</b>\n"
-        f"Keep-Alive pings: <code>{cfg.get('keepalive_count', '0')}</code>\n"
-        f"Auto Backup: every <code>{cfg.get('backup_hours', '12')}h</code>",
+    await update.effective_message.reply_text(
+        f"🛡 <b>پنل مدیریت حرفه‌ای دارک توکن (۳۰ قابلیت)</b>\n"
+        f"📄 صفحه ۱ از ۲ (۲۰ قابلیت اصلی)\n"
+        f"💓 Keep-Alive pings: <code>{cfg.get('keepalive_count', '0')}</code> | "
+        f"Auto Backup: <code>{cfg.get('backup_hours', '12')}h</code>",
         parse_mode="HTML",
-        reply_markup=admin_keyboard(),
+        reply_markup=admin_keyboard(1),
     )
 
 
@@ -608,17 +748,21 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = query.data or ""
     uid = query.from_user.id
 
-    # Language selection
-    if data == "lang:reset":
-        kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton("🇮🇷 فارسی", callback_data="lang:fa"), InlineKeyboardButton("🇬🇧 English", callback_data="lang:en")]]
-        )
-        await query.edit_message_text("زبان ربات را انتخاب کنید / Choose language:", reply_markup=kb)
+    if data == "no_url_warn":
+        await query.answer("RENDER_EXTERNAL_URL تنظیم نشده است / URL not configured", show_alert=True)
         return
 
+    # Language selection (only selectable on first start — after that, change inside Mini App!)
     if data.startswith("lang:"):
         lang = data.split(":")[1]
+        if lang not in ("fa", "en"):
+            return
         async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("SELECT language FROM users WHERE tg_id=?", (uid,))
+            row = await cur.fetchone()
+            if row and row[0] in ("fa", "en"):
+                await send_miniapp_button(query, row[0])
+                return
             await db.execute("UPDATE users SET language=? WHERE tg_id=?", (lang, uid))
             await db.commit()
         await send_miniapp_button(query, lang)
@@ -685,7 +829,71 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cmd = data.split(":", 1)[1]
     cfg = await get_cfg()
 
-    if cmd == "stats":
+    if cmd == "page:1" or cmd == "page:2":
+        pg = 2 if cmd.endswith("2") else 1
+        await query.edit_message_text(
+            f"🛡 <b>پنل مدیریت حرفه‌ای دارک توکن (۳۰ قابلیت)</b>\n"
+            f"📄 صفحه {pg} از ۲ {'(قابلیت‌های پیشرفته و پیام خوش‌آمد)' if pg == 2 else '(۲۰ قابلیت اصلی)'}\n"
+            f"💓 Keep-Alive pings: <code>{cfg.get('keepalive_count', '0')}</code> | "
+            f"Auto Backup: <code>{cfg.get('backup_hours', '12')}h</code>",
+            parse_mode="HTML",
+            reply_markup=admin_keyboard(pg),
+        )
+        return
+    elif cmd in ("set_wlc_fa", "set_wlc_en", "set_comm_url", "set_wallet_gh", "user_info", "reset_user"):
+        ADMIN_INPUT_STATE[ADMIN_ID] = cmd
+        extra_prompts = {
+            "set_wlc_fa": "📝 متن جدید خوش‌آمدگویی <b>فارسی</b> (که بالای دکمه‌های ورود به مینی اپ و جامعه نمایش داده می‌شود) را بفرستید:",
+            "set_wlc_en": "📝 Send the new <b>English</b> welcome message shown above Launch Mini App & Community buttons:",
+            "set_comm_url": "🌐 لینک کانال/گروه دکمه <b>جامعه (Community)</b> را بفرستید:\nمثال: <code>https://t.me/DarkTokenCommunity</code> یا <code>@DarkTokenCommunity</code>",
+            "set_wallet_gh": "💼 مقدار پاداش <b>GH</b> برای تسک ثبت کیف پول TON را بفرستید (پیش‌فرض: <code>10</code>):",
+            "user_info": "🔎 آیدی عددی تلگرام کاربر را برای مشاهده پروفایل کامل بفرستید:",
+            "reset_user": "🔓 آیدی عددی کاربر را برای <b>بازکردن قفل ولت + ریست تایمر روزانه و باکس رایگان</b> بفرستید:",
+        }
+        await query.message.reply_text(extra_prompts[cmd], parse_mode="HTML")
+        return
+    elif cmd == "top_payouts":
+        async with aiosqlite.connect(DB_PATH) as db:
+            top_u = await db.execute_fetchall(
+                "SELECT tg_id, first_name, gh_power, balance_dark FROM users ORDER BY gh_power DESC LIMIT 10"
+            )
+            paid = await db.execute_fetchall(
+                "SELECT id, user_tg_id, amount_dark FROM withdrawals WHERE status='completed' ORDER BY id DESC LIMIT 5"
+            )
+        lines = ["🏆 <b>۱۰ ماینر برتر شبکه:</b>"]
+        for i, r in enumerate(top_u, 1):
+            lines.append(f"{i}. {r[1]} (<code>{r[0]}</code>) — <b>{r[2]} GH</b> | {float(r[3]):.1f} DARK")
+        lines.append("\n✅ <b>آخرین واریزی‌های انجام‌شده:</b>")
+        if paid:
+            for p in paid:
+                lines.append(f"• #{p[0]} — <code>{p[1]}</code> — <b>{p[2]} DARK</b>")
+        else:
+            lines.append("هنوز واریزی ثبت نشده است.")
+        await query.message.reply_text("\n".join(lines), parse_mode="HTML")
+        return
+    elif cmd == "notify_full":
+        sent_n = 0
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await db.execute_fetchall("SELECT * FROM users WHERE miner_active=1 AND miner_full_notified=0")
+            for r in rows:
+                u = dict(r)
+                m = compute_miner(u, cfg)
+                if m["is_full"]:
+                    await db.execute("UPDATE users SET miner_active=0, miner_full_notified=1 WHERE tg_id=?", (u["tg_id"],))
+                    try:
+                        await context.bot.send_message(
+                            chat_id=int(u["tg_id"]),
+                            text=f"⛏ <b>مخزن ماینر دارک توکن شما پر شد!</b>\n\nجمع‌شده: <b>{m['capacity']:.2f} DARK</b>",
+                            parse_mode="HTML",
+                        )
+                        sent_n += 1
+                    except Exception:
+                        pass
+            await db.commit()
+        await query.message.reply_text(f"🔔 بررسی انجام شد. تعداد یادآوری ارسال‌شده: <b>{sent_n}</b>", parse_mode="HTML")
+        return
+    elif cmd == "stats":
         async with aiosqlite.connect(DB_PATH) as db:
             u_cnt = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
             m_cnt = (await (await db.execute("SELECT COUNT(*) FROM users WHERE miner_active=1")).fetchone())[0]
@@ -984,6 +1192,54 @@ async def on_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif state == "set_ref_gh":
             await set_cfg("ref_reward_gh", str(float(txt)))
             await update.message.reply_text(f"✅ پاداش زیرمجموعه (GH): {txt}")
+        elif state == "set_wlc_fa":
+            await set_cfg("welcome_msg_fa", txt)
+            await update.message.reply_text("✅ متن خوش‌آمدگویی فارسی با موفقیت بروزرسانی شد!")
+        elif state == "set_wlc_en":
+            await set_cfg("welcome_msg_en", txt)
+            await update.message.reply_text("✅ متن خوش‌آمدگویی انگلیسی با موفقیت بروزرسانی شد!")
+        elif state == "set_comm_url":
+            url_v = txt.strip()
+            if url_v.startswith("@"):
+                url_v = f"https://t.me/{url_v.lstrip('@')}"
+            elif not url_v.startswith("http"):
+                url_v = f"https://t.me/{url_v}"
+            await set_cfg("community_url", url_v)
+            await update.message.reply_text(f"✅ لینک دکمه جامعه ثبت شد:\n{url_v}")
+        elif state == "set_wallet_gh":
+            await set_cfg("wallet_task_reward_gh", str(float(txt)))
+            await update.message.reply_text(f"✅ پاداش تسک ثبت ولت: {txt} GH")
+        elif state == "user_info":
+            uid_q = int(txt)
+            async with aiosqlite.connect(DB_PATH) as db:
+                db.row_factory = aiosqlite.Row
+                urow = await (await db.execute("SELECT * FROM users WHERE tg_id=?", (uid_q,))).fetchone()
+                if not urow:
+                    await update.message.reply_text("❌ کاربری با این آیدی یافت نشد.")
+                    return
+                refs_q = (await (await db.execute("SELECT COUNT(*) FROM users WHERE referred_by=? AND ref_awarded=1", (uid_q,))).fetchone())[0]
+            u = dict(urow)
+            await update.message.reply_text(
+                f"👤 <b>پروفایل کامل کاربر</b>\n\n"
+                f"نام: <b>{u['first_name']}</b> (@{u.get('username') or '-'})\n"
+                f"🆔 آیدی: <code>{u['tg_id']}</code>\n"
+                f"🌐 زبان: <code>{u.get('language') or 'انتخاب‌نشده'}</code>\n"
+                f"💎 موجودی: <b>{float(u['balance_dark']):.2f} DARK</b>\n"
+                f"⚡ قدرت ماینر: <b>{u['gh_power']} GH</b>\n"
+                f"👥 زیرمجموعه تاییدشده: <b>{refs_q}</b>\n"
+                f"💼 ولت TON: <code>{u.get('ton_wallet') or 'ثبت نشده'}</code>\n"
+                f"🚫 وضعیت بن: {'بله ⛔' if u.get('is_banned') else 'خیر ✅'}",
+                parse_mode="HTML",
+            )
+        elif state == "reset_user":
+            uid_r = int(txt)
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute(
+                    "UPDATE users SET ton_wallet='', ton_wallet_locked_at=0, last_checkin_at=0, last_free_box_at=0 WHERE tg_id=?",
+                    (uid_r,),
+                )
+                await db.commit()
+            await update.message.reply_text(f"🔓 قفل ولت و تایمر روزانه/باکس رایگان کاربر <code>{uid_r}</code> ریست شد.", parse_mode="HTML")
         elif state == "set_min_wd":
             await set_cfg("min_withdrawal", str(float(txt)))
             await update.message.reply_text(f"✅ حداقل برداشت: {txt} DARK")
@@ -1575,6 +1831,7 @@ async def main():
     await init_db()
     bot_app = Application.builder().token(BOT_TOKEN).build()
     bot_app.add_handler(CommandHandler("start", cmd_start))
+    bot_app.add_handler(CommandHandler("app", cmd_app))
     bot_app.add_handler(CommandHandler("admin", cmd_admin))
     bot_app.add_handler(CallbackQueryHandler(on_callback))
     bot_app.add_handler(MessageHandler(filters.Document.ALL, on_admin_document))
@@ -1583,6 +1840,29 @@ async def main():
     await bot_app.initialize()
     me = await bot_app.bot.get_me()
     BOT_USERNAME = me.username or "DarkAirdropBot"
+
+    # Register Bot Commands menu + Mini App corner Menu Button next to keyboard!
+    try:
+        await bot_app.bot.set_my_commands(
+            [
+                BotCommand("start", "شروع و نمایش منوی دارک توکن / Start"),
+                BotCommand("app", "ورود مستقیم به مینی اپ / Open Mini App"),
+                BotCommand("admin", "پنل مدیریت (ویژه ادمین) / Admin Panel"),
+            ]
+        )
+        if APP_URL and APP_URL.startswith("https://"):
+            await bot_app.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="مینی اپ",
+                    web_app=WebAppInfo(url=APP_URL),
+                )
+            )
+            logger.info("Chat Menu Button (Mini App) registered -> %s", APP_URL)
+        else:
+            logger.warning("Skipping MenuButtonWebApp because APP_URL is not HTTPS: %r", APP_URL)
+    except Exception as e:
+        logger.warning("Failed to set commands/menu button: %s", e)
+
     await bot_app.start()
     await bot_app.updater.start_polling(drop_pending_updates=True)
 
