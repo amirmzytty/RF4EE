@@ -3,27 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>ایردراپ دارک | Dark Airdrop</title>
+  <title>دارک توکن | Dark Token</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
-    body { background:#050508; color:#f1f5f9; font-family:'Vazirmatn','Space Grotesk',sans-serif; }
+    body { background:#050508; color:#f1f5f9; font-family:'Vazirmatn','Space Grotesk',sans-serif; overflow-x:hidden; }
+    .bg-orb { position:fixed; border-radius:999px; filter:blur(90px); pointer-events:none; z-index:0; opacity:.22; }
     .mono { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
-    .glass { background:linear-gradient(145deg,rgba(16,20,30,.82),rgba(9,11,18,.9)); border:1px solid rgba(255,255,255,.09); backdrop-filter:blur(18px); }
-    .btn-neon { background:linear-gradient(135deg,rgba(0,240,255,.2),rgba(139,92,246,.24)); border:1px solid rgba(0,240,255,.45); box-shadow:0 0 24px -6px rgba(0,240,255,.45); }
-    .neon-txt { background:linear-gradient(135deg,#fff,#00F0FF,#A78CFA); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .glass { background:linear-gradient(145deg,rgba(16,21,32,.84),rgba(9,11,19,.92)); border:1px solid rgba(255,255,255,.09); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); box-shadow:0 12px 38px -12px rgba(0,0,0,.75); }
+    .btn-neon { background:linear-gradient(135deg,rgba(0,240,255,.22),rgba(139,92,246,.28)); border:1px solid rgba(0,240,255,.5); box-shadow:0 0 26px -6px rgba(0,240,255,.5); transition:all .2s; }
+    .btn-neon:active { transform:scale(.98); }
+    .neon-txt { background:linear-gradient(135deg,#fff 10%,#00F0FF 55%,#A78CFA 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    @keyframes spinSlow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+    @keyframes spinRev { from{transform:rotate(360deg)} to{transform:rotate(0deg)} }
+    .spin-a { animation:spinSlow 18s linear infinite; }
+    .spin-b { animation:spinRev 28s linear infinite; }
   </style>
 </head>
-<body class="min-h-screen pb-24">
-  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl glass text-xs font-bold border-cyan-400/50"></div>
-  <div id="app" class="max-w-md mx-auto px-4 pt-4 space-y-5"></div>
+<body class="min-h-screen pb-28">
+  <div class="bg-orb w-72 h-72 bg-cyan-500 -top-20 -right-20"></div>
+  <div class="bg-orb w-80 h-80 bg-violet-600 bottom-10 -left-24"></div>
+
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92%] px-4 py-2.5 rounded-2xl glass text-xs font-bold border border-cyan-400/50 text-center"></div>
+  <div id="app" class="relative z-10 max-w-md mx-auto px-4 pt-3 space-y-4"></div>
 
   <nav id="dock" class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md glass rounded-3xl p-1.5 hidden grid-cols-4 gap-1 z-40">
-    <button onclick="setTab('miner')" id="nav-miner" class="rounded-2xl py-2 text-[11px] font-bold">⛏ ماینر</button>
-    <button onclick="setTab('tasks')" id="nav-tasks" class="rounded-2xl py-2 text-[11px] font-bold">🎁 تسک</button>
-    <button onclick="setTab('refs')" id="nav-refs" class="rounded-2xl py-2 text-[11px] font-bold">👥 رفرال</button>
-    <button onclick="setTab('account')" id="nav-account" class="rounded-2xl py-2 text-[11px] font-bold">💼 حساب</button>
+    <button onclick="setTab('miner')" id="nav-miner" class="rounded-2xl py-2.5 text-[11px] font-bold">⛏ ماینر</button>
+    <button onclick="setTab('tasks')" id="nav-tasks" class="rounded-2xl py-2.5 text-[11px] font-bold">🎁 تسک‌ها</button>
+    <button onclick="setTab('refs')" id="nav-refs" class="rounded-2xl py-2.5 text-[11px] font-bold">👥 رفرال</button>
+    <button onclick="setTab('account')" id="nav-account" class="rounded-2xl py-2.5 text-[11px] font-bold">💼 حساب من</button>
   </nav>
 
   <script>
@@ -31,19 +40,21 @@
     if (tg) { tg.ready(); tg.expand(); }
     const initData = tg?.initData || "";
     const qsLang = new URLSearchParams(location.search).get("lang");
-    let STATE = null, TAB = "miner", CAPTCHA_Q = "";
+    let STATE = null, TAB = "miner", CAPTCHA_Q = "", SIM_REFS = 0, TICK = null;
 
-    function toast(msg) {
+    function toast(msg, err=false) {
       const el = document.getElementById("toast");
-      el.textContent = msg; el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 3200);
+      el.textContent = msg;
+      el.style.borderColor = err ? "rgba(244,63,94,.65)" : "rgba(0,240,255,.55)";
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3600);
     }
 
     async function api(path, method="GET", body=null) {
       const headers = { "Content-Type": "application/json", "X-Telegram-Init-Data": initData };
       const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Error");
+      if (!res.ok) { const e = new Error(data.error || "Error"); e.code = data.code; throw e; }
       return data;
     }
 
@@ -55,15 +66,41 @@
       return `${h}:${m}:${sec}`;
     }
 
+    function getTier(gh, fa) {
+      const tiers = [
+        { lvl:1, fa:"برنزی", en:"Bronze", min:0, next:5 },
+        { lvl:2, fa:"نقره‌ای", en:"Silver", min:5, next:15 },
+        { lvl:3, fa:"طلایی", en:"Gold", min:15, next:35 },
+        { lvl:4, fa:"کوانتوم دارک", en:"Quantum Dark", min:35, next:75 },
+        { lvl:5, fa:"افسانه‌ای اَپِکس", en:"Apex Obsidian", min:75, next:null },
+      ];
+      let cur = tiers[0];
+      for (const t of tiers) if (gh >= t.min) cur = t;
+      const pct = cur.next ? Math.min(100, ((gh - cur.min) / (cur.next - cur.min)) * 100) : 100;
+      return { ...cur, name: fa ? cur.fa : cur.en, pct };
+    }
+
     async function load() {
       STATE = await api("/api/state");
       const lang = STATE.user.language || qsLang || "fa";
       document.documentElement.lang = lang;
       document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
       render();
+      if (TICK) clearInterval(TICK);
+      TICK = setInterval(() => {
+        if (!STATE || !STATE.miner.active) return;
+        const rate = STATE.miner.capacity / 86400;
+        STATE.miner.mined = Math.min(STATE.miner.capacity, STATE.miner.mined + rate);
+        STATE.miner.remaining = Math.max(0, STATE.miner.remaining - 1);
+        STATE.miner.progress = Math.min(100, (STATE.miner.mined / STATE.miner.capacity) * 100);
+        const cntEl = document.getElementById("live-mined");
+        const tmEl = document.getElementById("live-timer");
+        if (cntEl) cntEl.textContent = STATE.miner.mined.toFixed(4);
+        if (tmEl) tmEl.textContent = fmtTime(STATE.miner.remaining);
+      }, 1000);
     }
 
-    function setTab(t) { TAB = t; render(); }
+    function setTab(t) { TAB = t; render(); window.scrollTo({top:0, behavior:'smooth'}); }
 
     async function chooseLang(l) {
       await api("/api/lang", "POST", { language: l });
@@ -71,8 +108,8 @@
     }
 
     async function verifyChannels() {
-      try { await api("/api/verify_channels", "POST"); toast("✅ Verified!"); await load(); }
-      catch (e) { toast(e.message); }
+      try { await api("/api/verify_channels", "POST"); toast("✅ تایید شد!"); await load(); }
+      catch (e) { toast(e.message, true); }
     }
 
     async function fetchCaptcha() {
@@ -83,32 +120,60 @@
     async function submitCaptcha(e) {
       e.preventDefault();
       const val = document.getElementById("cap-in").value;
-      try { await api("/api/captcha", "POST", { answer: val }); toast("✅ Captcha OK!"); await load(); }
-      catch (err) { toast("❌ Wrong answer"); await fetchCaptcha(); }
+      try { await api("/api/captcha", "POST", { answer: val }); toast("✅ تایید شد!"); await load(); }
+      catch { toast("❌ پاسخ نادرست بود", true); await fetchCaptcha(); }
+    }
+
+    async function registerWallet(e) {
+      e.preventDefault();
+      const wallet = document.getElementById("reg-wallet").value.trim();
+      const ok = document.getElementById("reg-confirm").checked;
+      if (!ok) { toast("لطفا تیک تایید دائمی بودن آدرس را بزنید", true); return; }
+      try {
+        await api("/api/wallet", "POST", { ton_wallet: wallet });
+        toast("✅ کیف پول ثبت و برای همیشه قفل شد! اکنون +10 GH را از بخش تسک‌ها بگیرید.");
+        await load();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function claimWalletBonus() {
+      try {
+        const d = await api("/api/tasks/wallet_bonus", "POST");
+        toast(`⚡ تبریک! +${d.bonus_gh} GH به ماینر شما اضافه شد!`);
+        await load();
+      } catch (err) { toast(err.message, true); }
     }
 
     async function startMiner() {
+      if (!STATE.user.ton_wallet) {
+        toast("⚠️ اول باید ولت TON خود را در بخش حساب من ثبت کنید!", true);
+        setTab("account");
+        return;
+      }
       try {
         const d = await api("/api/miner/start", "POST");
-        toast(d.referral_credited ? "🚀 Miner ON & Referrer credited!" : "🚀 Miner started!");
+        toast(d.referral_credited ? "🚀 ماینر روشن شد و پاداش معرف ثبت گردید!" : "🚀 ماینر دارک توکن روشن شد!");
         await load();
-      } catch (e) { toast(e.message); }
+      } catch (e) {
+        if (e.code === "WALLET_REQUIRED") setTab("account");
+        toast(e.message, true);
+      }
     }
 
     async function claimMiner() {
       try {
         const d = await api("/api/miner/claim", "POST");
-        toast(`+${d.claimed} DARK claimed!`);
+        toast(`+${d.claimed} DARK دریافت شد!`);
         await load();
-      } catch (e) { toast(e.message); }
+      } catch (e) { toast(e.message, true); }
     }
 
     async function claimDaily() {
       try {
         const d = await api("/api/tasks/daily", "POST");
-        toast(`✅ Day ${d.day}: +${d.reward} DARK`);
+        toast(`✅ روز ${d.day}: +${d.reward} DARK`);
         await load();
-      } catch (e) { toast(e.message); }
+      } catch (e) { toast(e.message, true); }
     }
 
     async function claimTask(id) {
@@ -116,52 +181,59 @@
         const d = await api("/api/tasks/claim", "POST", { task_id: id });
         toast(`+${d.reward} DARK`);
         await load();
-      } catch (e) { toast(e.message); }
+      } catch (e) { toast(e.message, true); }
     }
 
     async function submitWithdraw(e) {
       e.preventDefault();
-      const ton_wallet = document.getElementById("wd-wallet").value.trim();
       const amount_dark = Number(document.getElementById("wd-amt").value);
       try {
-        await api("/api/withdraw", "POST", { ton_wallet, amount_dark });
-        toast("✅ Withdrawal submitted to Admin!");
+        await api("/api/withdraw", "POST", { amount_dark });
+        toast("✅ درخواست برداشت ثبت شد و به کیف پول قفل‌شده شما واریز می‌شود!");
         await load();
-      } catch (err) { toast(err.message); }
+      } catch (err) { toast(err.message, true); }
+    }
+
+    function updateCalc(v) {
+      SIM_REFS = Number(v);
+      const gh = STATE.user.gh_power + SIM_REFS * STATE.config.ref_reward_gh;
+      const d = gh * STATE.config.mining_rate_per_gh;
+      document.getElementById("calc-h").textContent = (d/24).toFixed(2);
+      document.getElementById("calc-d").textContent = d.toFixed(1);
+      document.getElementById("calc-w").textContent = (d*7).toFixed(0);
+      document.getElementById("calc-m").textContent = (d*30).toFixed(0);
+      document.getElementById("calc-lbl").textContent = `+${SIM_REFS} (+${SIM_REFS*STATE.config.ref_reward_gh} GH)`;
     }
 
     function render() {
       const app = document.getElementById("app");
       const dock = document.getElementById("dock");
-      const { user, config, miner, forced_channels, tasks, withdrawals, referrals, daily } = STATE;
+      const { user, config, miner, network_stats, leaderboard, forced_channels, tasks, withdrawals, referrals, daily } = STATE;
       const fa = (user.language || "fa") === "fa";
 
-      // 1. Language gate
       if (!user.language) {
         dock.classList.add("hidden");
-        app.innerHTML = `<div class="glass rounded-3xl p-6 text-center space-y-4 mt-14">
-          <h1 class="text-2xl font-extrabold neon-txt">ایردراپ دارک | DARK</h1>
+        app.innerHTML = `<div class="glass rounded-3xl p-7 text-center space-y-4 mt-16">
+          <h1 class="text-2xl font-extrabold neon-txt">دارک توکن • DARK TOKEN</h1>
           <p class="text-sm text-slate-300">زبان ربات را انتخاب کنید / Choose language</p>
-          <button onclick="chooseLang('fa')" class="w-full btn-neon rounded-2xl py-3.5 font-bold">🇮🇷 فارسی</button>
-          <button onclick="chooseLang('en')" class="w-full btn-neon rounded-2xl py-3.5 font-bold">🇬🇧 English</button>
+          <button onclick="chooseLang('fa')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇮🇷 فارسی</button>
+          <button onclick="chooseLang('en')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇬🇧 English</button>
         </div>`;
         return;
       }
 
-      // 2. Forced join gate
       if (config.force_join_enabled && !user.channels_verified && forced_channels.length) {
         dock.classList.add("hidden");
         app.innerHTML = `<div class="glass rounded-3xl p-6 space-y-4 mt-10">
           <h2 class="text-lg font-bold text-center">${fa ? "عضویت اجباری در کانال‌ها" : "Mandatory Channels"}</h2>
-          ${forced_channels.map(c => `<a href="${c.invite_url}" target="_blank" class="flex justify-between items-center p-3 rounded-2xl bg-white/5 border border-white/10">
+          ${forced_channels.map(c => `<a href="${c.invite_url}" target="_blank" class="flex justify-between items-center p-3.5 rounded-2xl bg-white/5 border border-white/10">
             <div><div class="text-sm font-bold">${fa ? c.title_fa : c.title_en}</div><div class="text-xs text-slate-400 mono">${c.username}</div></div>
             <span class="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs">${fa ? "عضویت" : "Join"}</span></a>`).join("")}
-          <button onclick="verifyChannels()" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "عضو شدم، بررسی کن" : "Joined, Check"}</button>
+          <button onclick="verifyChannels()" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "عضو شدم، بررسی کن" : "Joined, Verify"}</button>
         </div>`;
         return;
       }
 
-      // 3. Math captcha gate
       if (config.captcha_enabled && !user.captcha_verified) {
         dock.classList.add("hidden");
         if (!CAPTCHA_Q) { fetchCaptcha(); return; }
@@ -174,7 +246,7 @@
         return;
       }
 
-      // Main 4-Tab Mini App
+      // Main 4-Tab Dock
       dock.classList.remove("hidden"); dock.classList.add("grid");
       ["miner","tasks","refs","account"].forEach(k => {
         const el = document.getElementById(`nav-${k}`);
@@ -185,50 +257,144 @@
       document.getElementById("nav-refs").textContent = fa ? "👥 رفرال" : "👥 Refs";
       document.getElementById("nav-account").textContent = fa ? "💼 حساب من" : "💼 Account";
 
-      const header = `<div class="flex justify-between items-center">
-        <div><div class="text-xs text-slate-400">${fa ? "ایردراپ دارک" : "Dark Airdrop"}</div>
-        <div class="mono text-lg font-extrabold text-cyan-300" dir="ltr">${Number(user.balance_dark).toFixed(2)} DARK</div></div>
-        <button onclick="chooseLang('${fa?'en':'fa'}')" class="px-3 py-1.5 rounded-xl glass text-xs font-bold">${fa?"EN":"FA"}</button>
+      // Header STRICTLY says "دارک توکن" / "Dark Token"
+      const header = `<div class="flex justify-between items-center pb-1">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-400/25 to-violet-500/30 border border-cyan-400/35 flex items-center justify-center font-extrabold text-cyan-300">◈</div>
+          <div>
+            <div class="text-xs font-extrabold text-white">${fa ? "دارک توکن" : "Dark Token"}</div>
+            <div class="mono text-sm font-extrabold text-cyan-300" dir="ltr">${Number(user.balance_dark).toFixed(2)} DARK</div>
+          </div>
+        </div>
+        <button onclick="chooseLang('${fa?'en':'fa'}')" class="px-3 py-1.5 rounded-xl glass text-xs font-bold text-cyan-300">${fa?"EN":"FA"}</button>
       </div>`;
 
       if (TAB === "miner") {
-        app.innerHTML = header + `<div class="glass rounded-3xl p-6 text-center space-y-5">
-          <div class="text-xs uppercase text-slate-400">${miner.is_full ? (fa?"مخزن پر شد (ماینر متوقف)":"Tank Full (Stopped)") : miner.active ? (fa?"ماینر فعال است":"Miner Active") : (fa?"ماینر خاموش است":"Miner Offline")}</div>
-          <div class="mono text-4xl font-extrabold neon-txt" dir="ltr">${miner.mined.toFixed(4)} DARK</div>
-          <div class="w-full h-3 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-gradient-to-r from-cyan-400 to-violet-500" style="width:${miner.progress}%"></div></div>
-          <div class="flex justify-between text-xs mono text-slate-400" dir="ltr"><span>${user.gh_power} GH</span><span>${fmtTime(miner.remaining)}</span></div>
-          ${miner.is_full ? `<button onclick="claimMiner()" class="w-full rounded-2xl py-4 font-extrabold bg-amber-400 text-black">${fa?"دریافت توکن‌های مخزن":"Claim Tank"}</button>`
-            : !miner.active ? `<button onclick="startMiner()" class="w-full btn-neon rounded-2xl py-4 font-extrabold">${fa?"روشن کردن ماینر":"Start Miner"}</button>`
-            : `<button onclick="claimMiner()" class="w-full rounded-2xl py-3 glass text-sm font-bold">${fa?"دریافت موجودی مخزن":"Claim Tank"}</button>`}
-          <div class="text-[11px] text-slate-400">${fa?`هر 1 GH هر ۲۴ ساعت ${config.mining_rate_per_gh} دارک ماین می‌کند`:`Every 1 GH mines ${config.mining_rate_per_gh} DARK per 24h`}</div>
-        </div>`;
+        const tier = getTier(user.gh_power, fa);
+        const r = 100, circ = 2 * Math.PI * r, off = circ - (miner.progress / 100) * circ;
+        const hasW = Boolean(user.ton_wallet);
+        const baseD = (user.gh_power + SIM_REFS * config.ref_reward_gh) * config.mining_rate_per_gh;
+        app.innerHTML = header +
+          // 1. Live Network Stats Bar
+          `<div class="glass rounded-2xl p-3 grid grid-cols-3 gap-2 text-center">
+            <div><div class="mono text-sm font-extrabold text-emerald-400">${network_stats.active_miners}</div><div class="text-[10px] text-slate-400">${fa?"ماینر فعال":"Active"}</div></div>
+            <div class="border-x border-white/10"><div class="mono text-sm font-extrabold text-cyan-300">${network_stats.total_gh} GH</div><div class="text-[10px] text-slate-400">${fa?"قدرت شبکه":"Net GH"}</div></div>
+            <div><div class="mono text-sm font-extrabold text-violet-300">${network_stats.total_dark}</div><div class="text-[10px] text-slate-400">${fa?"موجودی کل":"Supply"}</div></div>
+          </div>` +
+          // 2. Tier Progress Card
+          `<div class="glass rounded-2xl p-3 flex items-center justify-between gap-3 border-cyan-400/20">
+            <div><div class="text-[10px] text-slate-400">${fa?"سطح ماینر شما":"Miner Tier"} • LVL ${tier.lvl}</div><div class="text-xs font-extrabold text-amber-300">${tier.name}</div></div>
+            <div class="w-28"><div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-gradient-to-r from-cyan-400 to-violet-500" style="width:${tier.pct}%"></div></div>
+            <div class="mono text-[9px] text-slate-400 text-end mt-0.5" dir="ltr">${tier.next ? `${user.gh_power}/${tier.next} GH` : "MAX"}</div></div>
+          </div>` +
+          // 3. CENTERED MINER REACTOR CARD
+          `<div class="glass rounded-3xl p-5 space-y-4 border-cyan-400/25">
+            <div class="flex justify-between items-center text-[11px]">
+              <span class="px-3 py-1 rounded-full ${miner.is_full?'bg-amber-500/20 text-amber-300':miner.active?'bg-emerald-500/20 text-emerald-300':'bg-white/10 text-slate-300'} font-bold">${miner.is_full?(fa?"مخزن پر شد (متوقف)":"Tank Full"):miner.active?(fa?"ماینر فعال است":"Active"):(fa?"ماینر خاموش است":"Offline")}</span>
+              <span class="mono font-bold text-cyan-300">${user.gh_power} GH/s</span>
+            </div>
+            <div class="relative flex items-center justify-center py-2">
+              <div class="relative w-[228px] h-[228px] flex items-center justify-center">
+                <div class="absolute inset-1 rounded-full border border-dashed ${miner.active?'border-cyan-400/45 spin-a':'border-white/10'}"></div>
+                <div class="absolute inset-5 rounded-full border border-dotted ${miner.active?'border-violet-400/45 spin-b':'border-white/5'}"></div>
+                <svg class="w-[228px] h-[228px] -rotate-90" viewBox="0 0 228 228">
+                  <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${miner.is_full?'#f59e0b':'#00F0FF'}"/><stop offset="100%" stop-color="#8B5CF6"/></linearGradient></defs>
+                  <circle cx="114" cy="114" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="10" fill="none"/>
+                  <circle cx="114" cy="114" r="${r}" stroke="url(#g)" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/>
+                </svg>
+                <div class="absolute w-[154px] h-[154px] rounded-full bg-gradient-to-br from-[#0e1424] to-[#06070d] border border-cyan-400/30 flex flex-col items-center justify-center shadow-[0_0_40px_rgba(0,240,255,.25)]">
+                  ${!hasW && !miner.active ? `<div class="text-xl mb-1">🔒</div>` : ``}
+                  <div id="live-mined" class="mono text-xl font-extrabold neon-txt" dir="ltr">${miner.mined.toFixed(4)}</div>
+                  <div class="text-[9px] text-cyan-300 font-bold tracking-widest">DARK</div>
+                  <div id="live-timer" class="mono text-[10px] mt-1 px-2.5 py-0.5 rounded-full bg-black/50 text-white" dir="ltr">${fmtTime(miner.remaining)}</div>
+                </div>
+              </div>
+            </div>
+            ${!hasW ? `<button onclick="setTab('account')" class="w-full rounded-2xl py-3 bg-amber-400 text-black text-xs font-extrabold">${fa?"🔒 اول ولت TON ثبت کنید (+10 GH)":"🔒 Register TON Wallet First (+10 GH)"}</button>` : ""}
+            ${miner.is_full ? `<button onclick="claimMiner()" class="w-full rounded-2xl py-3.5 bg-amber-400 text-black font-extrabold text-sm">${fa?"دریافت توکن‌های مخزن":"Claim Tank"}</button>`
+              : !miner.active ? `<button onclick="startMiner()" class="w-full btn-neon rounded-2xl py-3.5 font-extrabold text-sm">${fa?"روشن کردن ماینر":"Start Miner"}</button>`
+              : `<button onclick="claimMiner()" class="w-full rounded-2xl py-3 glass text-xs font-bold">${fa?"دریافت موجودی مخزن":"Claim Tank"}</button>`}
+          </div>` +
+          // 4. Interactive Profit Calculator
+          `<div class="glass rounded-3xl p-4 space-y-2.5">
+            <div class="flex justify-between text-xs font-bold"><span>🧮 ${fa?"ماشین‌حساب درآمد ماینر":"Yield Calculator"}</span><span id="calc-lbl" class="mono text-violet-300">+${SIM_REFS} (+${SIM_REFS*config.ref_reward_gh} GH)</span></div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div class="bg-white/5 rounded-xl p-2"><div id="calc-h" class="mono text-xs font-bold">${(baseD/24).toFixed(2)}</div><div class="text-[9px] text-slate-400">${fa?"ساعتی":"1h"}</div></div>
+              <div class="bg-white/5 rounded-xl p-2"><div id="calc-d" class="mono text-xs font-bold">${baseD.toFixed(1)}</div><div class="text-[9px] text-slate-400">${fa?"روزانه":"24h"}</div></div>
+              <div class="bg-white/5 rounded-xl p-2"><div id="calc-w" class="mono text-xs font-bold">${(baseD*7).toFixed(0)}</div><div class="text-[9px] text-slate-400">${fa?"هفتگی":"7d"}</div></div>
+              <div class="bg-white/5 rounded-xl p-2"><div id="calc-m" class="mono text-xs font-bold">${(baseD*30).toFixed(0)}</div><div class="text-[9px] text-slate-400">${fa?"ماهانه":"30d"}</div></div>
+            </div>
+            <input type="range" min="0" max="30" value="${SIM_REFS}" oninput="updateCalc(this.value)" class="w-full accent-cyan-400"/>
+          </div>` +
+          // 5. Leaderboard
+          `<div class="glass rounded-3xl p-4 space-y-2">
+            <div class="text-xs font-bold">🏆 ${fa?"برترین ماینرهای شبکه":"Top Miners"}</div>
+            ${leaderboard.map(x => `<div class="flex justify-between items-center text-xs p-2 rounded-xl ${x.is_me?'bg-cyan-500/15 border border-cyan-400/35':'bg-white/5'}">
+              <span>#${x.rank} ${x.first_name}</span><span class="mono font-bold text-cyan-300">${x.gh_power} GH</span></div>`).join("")}
+          </div>`;
       } else if (TAB === "tasks") {
-        app.innerHTML = header + `<div class="glass rounded-3xl p-5 space-y-3">
-          <h3 class="font-bold text-sm">${fa?"پاداش حضور روزانه (۷ روزه)":"7-Day Daily Check-In"}</h3>
-          <div class="grid grid-cols-4 gap-2">${daily.rewards.map((r,i)=>`<div class="p-2.5 rounded-xl text-center border ${daily.streak_day>=i+1?'bg-emerald-500/20 border-emerald-400/40':'bg-white/5 border-white/10'}">
-            <div class="text-[10px]">${fa?"روز":"D"} ${i+1}</div><div class="mono font-bold text-cyan-300">+${r}</div></div>`).join("")}</div>
-          <button onclick="claimDaily()" ${daily.remaining_seconds>0?"disabled":""} class="w-full btn-neon rounded-2xl py-3 text-sm font-bold disabled:opacity-50">${daily.remaining_seconds>0?fmtTime(daily.remaining_seconds):(fa?"دریافت پاداش امروز":"Claim Today")}</button>
-        </div>` + tasks.map(t => `<div class="glass rounded-2xl p-4 flex justify-between items-center gap-3">
-          <div><div class="text-sm font-bold">${fa?t.title_fa:t.title_en}</div><div class="mono text-xs text-cyan-300">+${t.reward_dark} DARK</div></div>
-          ${t.claimed ? `<span class="text-xs text-emerald-400 font-bold">✅</span>` : `<div class="flex gap-2">
-            <a href="${t.target_url}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">${fa?"عضویت":"Join"}</a>
-            <button onclick="claimTask(${t.id})" class="btn-neon px-3 py-1.5 rounded-xl text-xs font-bold">${fa?"بررسی":"Claim"}</button></div>`}
-        </div>`).join("");
+        app.innerHTML = header +
+          // Featured Wallet Registration Task (+10 GH)
+          `<div class="glass rounded-3xl p-4 space-y-3 border-cyan-400/40">
+            <div class="flex justify-between items-start gap-2">
+              <div><div class="text-[10px] font-bold text-cyan-300">⚡ ${fa?"تسک ویژه کیف پول":"Special Wallet Task"}</div>
+              <div class="text-sm font-extrabold">${fa?"ثبت و تایید کیف پول TON":"Register TON Wallet"}</div>
+              <div class="text-[11px] text-slate-300">${fa?"با ثبت و قفل کردن ولت تون خود، ۱۰ قدرت ماینر بگیرید!":"Register your TON wallet to earn +10 GH!"}</div></div>
+              <span class="mono text-xs font-extrabold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 shrink-0">+${config.wallet_task_reward_gh} GH</span>
+            </div>
+            ${user.wallet_task_claimed ? `<div class="py-2 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold text-center">✅ ${fa?"دریافت شد":"Claimed"}</div>`
+              : user.ton_wallet ? `<button onclick="claimWalletBonus()" class="w-full btn-neon rounded-xl py-2.5 text-xs font-extrabold">${fa?"بررسی و دریافت +10 GH":"Verify & Claim +10 GH"}</button>`
+              : `<button onclick="setTab('account')" class="w-full rounded-xl py-2.5 bg-amber-400 text-black text-xs font-extrabold">${fa?"ابتدا ثبت ولت":"Register Wallet First"}</button>`}
+          </div>` +
+          // 7-Day Daily Streak
+          `<div class="glass rounded-3xl p-4 space-y-3">
+            <h3 class="font-bold text-sm">📅 ${fa?"پاداش حضور روزانه (۷ روزه)":"7-Day Daily Check-In"}</h3>
+            <div class="grid grid-cols-4 gap-2">${daily.rewards.map((r,i)=>`<div class="p-2 rounded-xl text-center border ${daily.streak_day>=i+1?'bg-emerald-500/20 border-emerald-400/40':'bg-white/5 border-white/10'}">
+              <div class="text-[10px]">${fa?"روز":"D"} ${i+1}</div><div class="mono font-bold text-cyan-300">+${r}</div></div>`).join("")}</div>
+            <button onclick="claimDaily()" ${daily.remaining_seconds>0?"disabled":""} class="w-full btn-neon rounded-2xl py-3 text-xs font-bold disabled:opacity-50">${daily.remaining_seconds>0?fmtTime(daily.remaining_seconds):(fa?"دریافت پاداش امروز":"Claim Today")}</button>
+          </div>` +
+          tasks.map(t => `<div class="glass rounded-2xl p-4 flex justify-between items-center gap-3">
+            <div><div class="text-sm font-bold">${fa?t.title_fa:t.title_en}</div><div class="mono text-xs text-cyan-300">+${t.reward_dark} DARK</div></div>
+            ${t.claimed ? `<span class="text-xs text-emerald-400 font-bold">✅</span>` : `<div class="flex gap-2">
+              <a href="${t.target_url}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">${fa?"عضویت":"Join"}</a>
+              <button onclick="claimTask(${t.id})" class="btn-neon px-3 py-1.5 rounded-xl text-xs font-bold">${fa?"بررسی":"Claim"}</button></div>`}
+          </div>`).join("");
       } else if (TAB === "refs") {
-        const link = `https://t.me/${STATE.bot_username}?start=ref_${user.ref_code}`;
+        const link = `https://t.me/${STATE.bot_username}?start=ref_${user.tg_id}`;
         app.innerHTML = header + `<div class="glass rounded-3xl p-5 space-y-3">
           <div class="mono text-xl font-extrabold neon-txt" dir="ltr">+${config.ref_reward_dark} DARK & +${config.ref_reward_gh} GH</div>
           <input readonly dir="ltr" value="${link}" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-xs mono text-cyan-300" />
-          <button onclick="navigator.clipboard.writeText('${link}');toast('Copied!')" class="w-full btn-neon rounded-2xl py-3 text-xs font-bold">${fa?"کپی لینک دعوت":"Copy Referral Link"}</button>
-          <p class="text-[11px] text-slate-300 leading-6">${fa?"برای حساب شدن زیرمجموعه باید کاربر از لینک شما وارد شود، در کانال‌های جوین اجباری عضو شود، کپچا را حل کند و ماینر را روشن کند.":"Referred friend must join via link, join required channels, solve captcha, and start the miner."}</p>
-        </div>` + `<div class="space-y-2">${referrals.map(r=>`<div class="glass rounded-2xl p-3 flex justify-between text-xs"><span>${r.first_name}</span><span>${r.ref_awarded?"✅ +50/+1GH":"⏳"}</span></div>`).join("")}</div>`;
+          <button onclick="navigator.clipboard.writeText('${link}');toast('کپی شد!')" class="w-full btn-neon rounded-2xl py-3 text-xs font-bold">${fa?"کپی لینک دعوت":"Copy Referral Link"}</button>
+          <p class="text-[11px] text-slate-300 leading-6">${fa?"برای حساب شدن زیرمجموعه باید کاربر از لینک شما وارد شود، عضو کانال‌های اجباری شود، کپچا را حل کند، کیف پول TON ثبت کرده و ماینر را روشن کند.":"Referred friend must enter via link, join required channels, solve captcha, lock a TON wallet, and start mining."}</p>
+        </div>` + `<div class="space-y-2">${referrals.map(r=>`<div class="glass rounded-2xl p-3 flex justify-between text-xs"><span>${r.first_name}</span><span>${r.ref_awarded?"✅":"⏳"}</span></div>`).join("")}</div>`;
       } else {
-        app.innerHTML = header + `<form onsubmit="submitWithdraw(event)" class="glass rounded-3xl p-5 space-y-3">
-          <h3 class="font-bold text-sm">${fa?`درخواست برداشت (حداقل ${config.min_withdrawal} DARK)`:`Withdraw (Min ${config.min_withdrawal} DARK)`}</h3>
-          <input id="wd-wallet" dir="ltr" value="${user.ton_wallet||''}" required placeholder="UQ... / EQ... TON Wallet" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-xs mono" />
-          <input id="wd-amt" dir="ltr" type="number" min="${config.min_withdrawal}" required placeholder="${config.min_withdrawal}" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-sm mono" />
-          <button type="submit" class="w-full btn-neon rounded-2xl py-3 font-bold text-sm">${fa?"ثبت برداشت":"Submit Withdrawal"}</button>
-        </form>` + withdrawals.map(w=>`<div class="glass rounded-2xl p-3 flex justify-between items-center text-xs"><span class="mono font-bold">${w.amount_dark} DARK</span><span>${w.status}</span></div>`).join("");
+        const locked = Boolean(user.ton_wallet);
+        app.innerHTML = header +
+          // Permanent Unique TON Wallet Registration Card
+          `<div class="glass rounded-3xl p-5 space-y-3 ${locked?'border-emerald-400/35':'border-amber-400/45'}">
+            <div class="flex justify-between items-center">
+              <h3 class="font-bold text-sm">💼 ${fa?"ثبت کیف پول TON (دائمی)":"Permanent TON Wallet"}</h3>
+              ${locked ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">🔒 ${fa?"قفل دائم":"Locked"}</span>` : ""}
+            </div>
+            ${locked ? `<div class="p-3 rounded-xl bg-black/45 border border-emerald-400/25 mono text-[11px] text-emerald-200 break-all" dir="ltr">${user.ton_wallet}</div>
+              <p class="text-[10px] text-slate-400 text-center">${fa?"این آدرس غیرقابل تغییر است و تمام برداشت‌ها به همین کیف پول ارسال می‌شود.":"Locked forever. All withdrawals route automatically to this address."}</p>`
+            : `<form onsubmit="registerWallet(event)" class="space-y-3">
+                <div class="p-3 rounded-xl bg-amber-500/12 border border-amber-400/35 text-[11px] text-amber-100 leading-relaxed">
+                  ⚠️ <b>${fa?"هشدار مهم!":"Warning!"}</b> ${fa?"حتما آدرس صحیح کیف پول TON وارد کنید. پس از ثبت، دیگر به هیچ وجه قابل تغییر نخواهد بود و هر کیف پول فقط یکبار مجاز است.":"Verify your TON wallet carefully. Once locked it CANNOT be changed, and duplicates are rejected."}
+                </div>
+                <input id="reg-wallet" dir="ltr" required placeholder="UQ... / EQ... TON Address" class="w-full rounded-xl bg-black/45 border border-white/15 p-3 text-xs mono" />
+                <label class="flex items-start gap-2 text-[11px] text-slate-200"><input id="reg-confirm" type="checkbox" class="mt-0.5 accent-cyan-400"/><span>${fa?"مطمئنم آدرس درست است و دیگر قابل تغییر نیست.":"I confirm this address is correct and irreversible."}</span></label>
+                <button type="submit" class="w-full btn-neon rounded-2xl py-3 font-extrabold text-sm">${fa?"🔒 ثبت ولت":"🔒 Register Wallet"}</button>
+              </form>`}
+          </div>` +
+          // Amount-Only Withdrawal Form (auto-routed to locked wallet!)
+          `<form onsubmit="submitWithdraw(event)" class="glass rounded-3xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">💸 ${fa?`برداشت دارک (حداقل ${config.min_withdrawal})`:`Withdraw (Min ${config.min_withdrawal})`}</h3>
+            <p class="text-[11px] text-slate-400">${locked ? (fa?"مبلغ مستقیما به کیف پول ثبت‌شده بالا واریز می‌شود.":"Sent automatically to your locked wallet above.") : (fa?"ابتدا کیف پول خود را در بالا ثبت کنید.":"Register your wallet above first.")}</p>
+            <input id="wd-amt" dir="ltr" type="number" min="${config.min_withdrawal}" required ${locked?"":"disabled"} placeholder="${config.min_withdrawal}" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-sm mono disabled:opacity-45" />
+            <button type="submit" ${locked?"":"disabled"} class="w-full btn-neon rounded-2xl py-3 font-bold text-sm disabled:opacity-45">${fa?"ثبت درخواست برداشت":"Submit Withdrawal"}</button>
+          </form>` +
+          withdrawals.map(w=>`<div class="glass rounded-2xl p-3 flex justify-between items-center text-xs"><span class="mono font-bold">${w.amount_dark} DARK</span><span>${w.status}</span></div>`).join("");
       }
     }
 
