@@ -284,36 +284,40 @@
 
       if (!user.language) {
         dock.classList.add("hidden");
-        app.innerHTML = `<div class="glass rounded-3xl p-7 text-center space-y-4 mt-16">
+        app.innerHTML = `<div class="min-h-[88vh] flex items-center justify-center"><div class="w-full glass rounded-3xl p-7 text-center space-y-4">
           <h1 class="text-2xl font-extrabold neon-txt">دارک توکن • DARK TOKEN</h1>
           <p class="text-sm text-slate-300">زبان ربات را انتخاب کنید / Choose language</p>
           <button onclick="chooseLang('fa')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇮🇷 فارسی</button>
           <button onclick="chooseLang('en')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇬🇧 English</button>
-        </div>`;
+        </div></div>`;
         return;
       }
 
       if (config.force_join_enabled && !user.channels_verified && forced_channels.length) {
         dock.classList.add("hidden");
-        app.innerHTML = `<div class="glass rounded-3xl p-6 space-y-4 mt-10">
-          <h2 class="text-lg font-bold text-center">${fa ? "عضویت اجباری در کانال‌ها" : "Mandatory Channels"}</h2>
-          ${forced_channels.map(c => `<a href="${c.invite_url}" target="_blank" class="flex justify-between items-center p-3.5 rounded-2xl bg-white/5 border border-white/10">
+        app.innerHTML = `<div class="min-h-[88vh] flex items-center justify-center"><div class="w-full glass rounded-3xl p-6 space-y-4 border-cyan-400/25">
+          <div class="text-center space-y-1">
+            <div class="w-11 h-11 rounded-2xl bg-violet-500/20 border border-violet-400/35 flex items-center justify-center mx-auto text-xl mb-1">🛡️</div>
+            <h2 class="text-lg font-bold">${fa ? "عضویت اجباری در کانال‌ها" : "Mandatory Channels"}</h2>
+            <p class="text-xs text-slate-300">${fa ? "برای ادامه و تایید زیرمجموعه، لطفا در کانال‌های زیر عضو شوید:" : "Join all required channels below to continue:"}</p>
+          </div>
+          <div class="space-y-2.5">${forced_channels.map(c => `<a href="${c.invite_url}" target="_blank" class="flex justify-between items-center p-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
             <div><div class="text-sm font-bold">${fa ? c.title_fa : c.title_en}</div><div class="text-xs text-slate-400 mono">${c.username}</div></div>
-            <span class="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs">${fa ? "عضویت" : "Join"}</span></a>`).join("")}
-          <button onclick="verifyChannels()" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "عضو شدم، بررسی کن" : "Joined, Verify"}</button>
-        </div>`;
+            <span class="px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-bold">${fa ? "عضویت" : "Join"}</span></a>`).join("")}</div>
+          <button onclick="verifyChannels()" class="w-full btn-neon rounded-2xl py-3.5 font-extrabold">${fa ? "عضو شدم، بررسی کن" : "Joined, Verify"}</button>
+        </div></div>`;
         return;
       }
 
       if (config.captcha_enabled && !user.captcha_verified) {
         dock.classList.add("hidden");
         if (!CAPTCHA_Q) { fetchCaptcha(); return; }
-        app.innerHTML = `<form onsubmit="submitCaptcha(event)" class="glass rounded-3xl p-6 space-y-4 mt-12 text-center">
+        app.innerHTML = `<div class="min-h-[88vh] flex items-center justify-center"><form onsubmit="submitCaptcha(event)" class="w-full glass rounded-3xl p-6 space-y-4 text-center">
           <h2 class="text-lg font-bold">${fa ? "تایید امنیتی (کپچا)" : "Math Captcha"}</h2>
           <div class="p-4 rounded-2xl bg-black/50 border border-cyan-400/40 mono text-3xl font-bold text-cyan-300" dir="ltr">${CAPTCHA_Q}</div>
           <input id="cap-in" type="number" required class="w-full rounded-2xl bg-white/5 border border-white/20 p-3 text-center mono text-xl" placeholder="?" />
           <button type="submit" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "تایید و ورود" : "Verify & Enter"}</button>
-        </form>`;
+        </form></div>`;
         return;
       }
 
