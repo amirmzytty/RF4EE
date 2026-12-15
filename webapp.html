@@ -1,404 +1,1479 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>دارک توکن | Dark Token</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    body { background:#050508; color:#f1f5f9; font-family:'Vazirmatn','Space Grotesk',sans-serif; overflow-x:hidden; }
-    .bg-orb { position:fixed; border-radius:999px; filter:blur(90px); pointer-events:none; z-index:0; opacity:.22; }
-    .mono { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
-    .glass { background:linear-gradient(145deg,rgba(16,21,32,.84),rgba(9,11,19,.92)); border:1px solid rgba(255,255,255,.09); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); box-shadow:0 12px 38px -12px rgba(0,0,0,.75); }
-    .btn-neon { background:linear-gradient(135deg,rgba(0,240,255,.22),rgba(139,92,246,.28)); border:1px solid rgba(0,240,255,.5); box-shadow:0 0 26px -6px rgba(0,240,255,.5); transition:all .2s; }
-    .btn-neon:active { transform:scale(.98); }
-    .neon-txt { background:linear-gradient(135deg,#fff 10%,#00F0FF 55%,#A78CFA 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-    @keyframes spinSlow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-    @keyframes spinRev { from{transform:rotate(360deg)} to{transform:rotate(0deg)} }
-    .spin-a { animation:spinSlow 18s linear infinite; }
-    .spin-b { animation:spinRev 28s linear infinite; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>DARK Token</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Vazirmatn:wght@400;600;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#05060d; --card:rgba(255,255,255,.06); --border:rgba(255,255,255,.12);
+    --neon:#00f5a0; --neon2:#00d9f5; --purple:#8b5cf6; --pink:#ff3ea5; --gold:#ffd166;
+    --text:#eef2ff; --muted:#8b93b0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,Vazirmatn,system-ui,sans-serif;overflow-x:hidden}
+  html[dir=rtl] body{font-family:Vazirmatn,Inter,system-ui,sans-serif}
+  button,input,a{font-family:inherit}
+
+  /* background */
+  .bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:radial-gradient(ellipse at top,#121a3a 0%,#05060d 60%)}
+  .orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;animation:float 14s ease-in-out infinite}
+  .orb.a{width:340px;height:340px;background:var(--purple);top:-90px;left:-90px}
+  .orb.b{width:300px;height:300px;background:var(--neon2);bottom:8%;right:-110px;animation-delay:-5s}
+  .orb.c{width:240px;height:240px;background:var(--pink);top:42%;left:28%;animation-delay:-9s;opacity:.28}
+  @keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.12)}}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+
+  .app{max-width:520px;margin:0 auto;min-height:100vh;padding:14px 14px 130px;position:relative}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{font-weight:900;font-size:22px;letter-spacing:2px;background:linear-gradient(90deg,var(--neon),var(--neon2),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% auto;animation:shine 4s linear infinite;white-space:nowrap}
+  .brand-sub{font-size:11px;color:var(--muted);margin-top:2px;font-weight:600}
+  @keyframes shine{to{background-position:200% center}}
+  .hright{display:flex;gap:8px;align-items:center}
+  .pill{display:flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:var(--card);border:1px solid var(--border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-weight:800;font-size:14px;color:var(--text);cursor:pointer;white-space:nowrap}
+  .pill:active{transform:scale(.96)}
+
+  .glass{background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:24px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1)}
+  .page{display:none}
+  .page.active{display:block;animation:fade .45s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  .btn-neon{width:100%;border:0;border-radius:18px;padding:16px;font-size:16px;font-weight:900;color:#031016;cursor:pointer;background:linear-gradient(90deg,var(--neon),var(--neon2));box-shadow:0 10px 30px rgba(0,245,160,.35);transition:transform .15s,opacity .2s}
+  .btn-neon:active{transform:scale(.97)}
+  .btn-neon:disabled{opacity:.42;filter:grayscale(.6);cursor:not-allowed}
+  .btn-alt{background:linear-gradient(90deg,var(--purple),var(--pink));color:#fff;box-shadow:0 10px 30px rgba(255,62,165,.3)}
+  .btn-ghost{padding:10px 14px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+  .btn-ghost:active{transform:scale(.96)}
+  .btn-ghost:disabled{opacity:.4}
+  .btn-sm{padding:13px 16px;border-radius:14px;border:0;background:var(--neon);color:#031016;font-weight:900;cursor:pointer;white-space:nowrap;font-size:14px}
+  .btn-sm:active{transform:scale(.96)}
+  .btn-sm:disabled{opacity:.4}
+  input{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--border);color:var(--text);border-radius:14px;padding:14px;font-size:15px;outline:none;direction:ltr}
+  html[dir=rtl] input{text-align:right}
+  input:focus{border-color:var(--neon2);box-shadow:0 0 0 3px rgba(0,217,245,.15)}
+  input[readonly]{opacity:.8}
+
+  .tag{display:inline-block;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}
+  .tag.ok{background:rgba(0,245,160,.15);color:var(--neon);border:1px solid rgba(0,245,160,.35)}
+  .tag.wait{background:rgba(255,209,102,.15);color:var(--gold);border:1px solid rgba(255,209,102,.35)}
+  .tag.no{background:rgba(255,62,165,.12);color:var(--pink);border:1px solid rgba(255,62,165,.35)}
+  .tag.gray{background:rgba(255,255,255,.07);color:var(--muted);border:1px solid var(--border)}
+
+  /* alert */
+  .alert{display:flex;gap:12px;align-items:center;padding:14px;margin-top:14px;border-radius:20px;background:linear-gradient(120deg,rgba(255,209,102,.18),rgba(255,62,165,.12));border:1px solid rgba(255,209,102,.45)}
+  .alert .ai{font-size:26px}
+  .alert .at{font-weight:800;font-size:14px;line-height:1.6}
+  .alert button{margin-inline-start:auto}
+
+  /* stats strip */
+  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .strip .s{padding:12px 4px;text-align:center;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--border)}
+  .strip b{display:block;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .strip span{font-size:10px;color:var(--muted);font-weight:700}
+
+  /* miner hero */
+  .miner-card{margin-top:16px;padding:20px 16px 22px;text-align:center;position:relative;overflow:hidden}
+  .miner-card::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(0,245,160,.14),transparent 30%);animation:spin 8s linear infinite;opacity:0;pointer-events:none}
+  .miner-card.on::before{opacity:1}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .mhead{display:flex;justify-content:space-between;align-items:center;position:relative}
+  .mhead h2{margin:0;font-size:17px;font-weight:900}
+  .ring-wrap{position:relative;width:250px;height:250px;margin:12px auto 6px}
+  .ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring-fg{transition:stroke-dashoffset .8s linear;filter:drop-shadow(0 0 10px rgba(0,245,160,.7))}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .pick{font-size:50px;display:inline-block}
+  .miner-card.on .pick{animation:swing .7s ease-in-out infinite;transform-origin:70% 70%}
+  @keyframes swing{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(14deg) translateY(-6px)}}
+  .big{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px}
+  .lbl{font-size:11px;letter-spacing:1.5px;color:var(--muted);font-weight:700}
+  .status{margin:4px 0 14px;font-size:13px;color:var(--muted)}
+  .btns{display:grid;gap:10px}
+  .pulse{animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,245,160,.55)}70%{box-shadow:0 0 0 20px rgba(0,245,160,0)}100%{box-shadow:0 0 0 0 rgba(0,245,160,0)}}
+  .mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .mstat{padding:12px 6px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--border)}
+  .mstat b{display:block;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
+  .mstat span{font-size:10px;color:var(--muted);font-weight:700}
+  .pbar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:14px;position:relative}
+  .pbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--neon),var(--neon2));border-radius:99px;transition:width .8s linear;box-shadow:0 0 12px rgba(0,245,160,.6)}
+  .pbar-l{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;font-weight:700}
+  .info{font-size:12px;color:var(--muted);line-height:1.8;margin:14px 6px 0}
+
+  /* sections */
+  .sec{font-weight:800;font-size:16px;margin:22px 4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sec small{font-size:11px;color:var(--muted);font-weight:700}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .tile{padding:16px 8px 14px;border-radius:22px;text-align:center;cursor:pointer;border:1px solid var(--border);background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.02));transition:transform .2s,border-color .2s;color:var(--text)}
+  .tile:active{transform:scale(.95)}
+  .tile:hover{border-color:rgba(0,217,245,.45)}
+  .tile .ti{font-size:26px;display:block;margin-bottom:6px}
+  .tile b{display:block;font-size:12px;font-weight:800;line-height:1.4}
+  .tile span{display:block;font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .check{padding:16px;margin-top:16px}
+  .ckrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px;font-weight:700}
+  .ckrow:last-child{border-bottom:0}
+  .ckdot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid var(--border);font-size:13px;flex-shrink:0}
+  .ckrow.done .ckdot{background:var(--neon);color:#031016;border-color:transparent}
+  .ckrow.done{color:var(--neon)}
+  .ckrow .go{margin-inline-start:auto}
+
+  /* cards */
+  .hero-balance{padding:20px 18px;text-align:center;margin-top:14px}
+  .hero-balance .big{font-size:40px;background:linear-gradient(90deg,var(--gold),var(--neon));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .box{padding:16px;text-align:center}
+  .box b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+  .box span{font-size:12px;color:var(--muted)}
+  .card{padding:16px;margin-top:12px}
+  .card h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .muted{color:var(--muted);font-size:12px;line-height:1.75}
+  .inrow{display:flex;gap:8px;align-items:center}
+  .inrow input{flex:1;min-width:0}
+  .warn{padding:12px 14px;border-radius:16px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.4);color:#ffe7a6;font-size:12.5px;line-height:1.8;margin-bottom:12px}
+  .lockbox{padding:14px;border-radius:16px;background:rgba(0,245,160,.08);border:1px solid rgba(0,245,160,.35)}
+  .addr{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;direction:ltr;text-align:left;color:var(--neon2);margin-top:8px}
+  .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:12.5px;line-height:1.7;cursor:pointer;color:#d7dcf5}
+  .chk input{width:18px;height:18px;margin:2px 0 0;flex-shrink:0;accent-color:var(--neon)}
+  .sendto{font-size:12px;color:var(--muted);margin:8px 0 12px;line-height:1.7}
+  .sendto b{color:var(--neon2);font-family:ui-monospace,Menlo,monospace;direction:ltr;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+  .linkbox{word-break:break-all;font-size:12px;padding:12px;border-radius:14px;background:rgba(0,0,0,.4);border:1px dashed rgba(0,217,245,.5);color:var(--neon2);direction:ltr;text-align:left}
+  .rules{padding-inline-start:18px;margin:0}
+  .rules li{margin:8px 0;font-size:13px;line-height:1.7;color:#d7dcf5}
+  .progress-ref{margin-top:12px}
+
+  /* rows */
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--border);margin-bottom:9px}
+  .row .meta{font-size:12px;color:var(--muted);margin-top:3px}
+  .row .ttl{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+  .reward{color:var(--gold);font-weight:900;font-variant-numeric:tabular-nums}
+  .wd-item{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--border);margin-bottom:8px;font-size:13px}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:14px}
+
+  /* daily */
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .day{border-radius:14px;padding:10px 0;text-align:center;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:10px;color:var(--muted)}
+  .day b{display:block;font-size:15px;margin-top:4px;color:var(--text)}
+  .day.done{background:linear-gradient(145deg,rgba(0,245,160,.28),rgba(0,217,245,.12));border-color:rgba(0,245,160,.5)}
+  .day.done b{color:#fff}
+  .day.today{border-color:var(--gold);animation:glow 1.6s infinite}
+  @keyframes glow{0%,100%{box-shadow:0 0 6px rgba(255,209,102,.3)}50%{box-shadow:0 0 22px rgba(255,209,102,.7)}}
+  .wtask{padding:16px;display:flex;gap:12px;align-items:center;border-color:rgba(139,92,246,.5)}
+  .wtask .wi{font-size:30px}
+  .wtask .wt{font-weight:900;font-size:14px}
+  .wtask .muted{margin-top:3px}
+
+  /* bottom nav */
+  .nav{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(492px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;border-radius:26px;z-index:10;background:rgba(10,12,28,.78);border:1px solid var(--border);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+  .nav button{background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:18px;font-size:11px;font-weight:800;cursor:pointer;transition:.25s}
+  .nav button .ic{font-size:21px;transition:transform .3s}
+  .nav button.on{color:#fff;background:linear-gradient(145deg,rgba(0,245,160,.25),rgba(139,92,246,.28));box-shadow:0 0 22px rgba(0,245,160,.22)}
+  .nav button.on .ic{transform:translateY(-2px) scale(1.15)}
+
+  /* sheet (bottom modal) */
+  .sheet-bg{position:fixed;inset:0;background:rgba(3,4,10,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+  .sheet-bg.show{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;margin:0 auto;max-width:520px;background:linear-gradient(180deg,#141a36,#070913);border:1px solid var(--border);border-radius:28px 28px 0 0;padding:10px 18px 28px;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);z-index:41;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  .sheet.show{transform:translateY(0)}
+  .grab{width:44px;height:5px;border-radius:99px;background:rgba(255,255,255,.2);margin:0 auto 10px}
+  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .sheet-head h3{margin:0;font-size:18px;font-weight:900}
+  .sheet-head button{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);cursor:pointer;font-size:14px}
+  .sheet-sub{font-size:12px;color:var(--muted);font-weight:700;margin:12px 2px 8px}
+  .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sgrid .box{padding:14px 10px}
+  .sgrid .box b{font-size:17px}
+  .ach{padding:12px 14px;margin-bottom:9px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--border)}
+  .ach .top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px}
+  .ach .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden}
+  .ach .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--pink));border-radius:99px}
+  .ach.unlocked{border-color:rgba(255,209,102,.5)}
+  .guide li{margin:10px 0;font-size:13px;line-height:1.8;color:#d7dcf5}
+  .guide{padding-inline-start:18px;margin:0}
+
+  /* lucky boxes */
+  .bx-card{display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;position:relative;overflow:hidden}
+  .bx-card::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 92% 0%,var(--tc,rgba(0,245,160,.18)),transparent 60%);pointer-events:none}
+  .tier-free{--tc:rgba(0,245,160,.25)}
+  .tier-silver{--tc:rgba(200,220,255,.22)}
+  .tier-gold{--tc:rgba(255,209,102,.3)}
+  .bx-ico{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:30px;background:rgba(255,255,255,.06);border:1px solid var(--border);flex-shrink:0;animation:bob 2.4s ease-in-out infinite}
+  .tier-gold .bx-ico{box-shadow:0 0 22px rgba(255,209,102,.4)}
+  .tier-silver .bx-ico{box-shadow:0 0 18px rgba(200,220,255,.3)}
+  .bx-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+  .bx-info b{font-size:15px;font-weight:900}
+  .bx-info > span{font-size:11.5px;color:var(--muted)}
+  .bx-chance{color:var(--neon) !important;font-weight:800}
+  .bx-link{background:none;border:0;padding:2px 0 0;color:var(--neon2);font-size:11.5px;font-weight:800;cursor:pointer;text-align:start}
+  .bx-act{display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;width:118px}
+  .bx-act .btn-sm{width:100%;font-size:12px;padding:12px 8px}
+  .bx-act .btn-sm:disabled{opacity:.4}
+  .bx-timer{font-size:10.5px;color:var(--muted);text-align:center;font-weight:700;min-height:14px}
+  .box-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,4,10,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .3s}
+  .box-ov.show{opacity:1}
+  .box-panel{width:100%;max-width:440px;padding:22px 16px 20px;text-align:center;animation:fade .4s ease}
+  .box-title{font-weight:900;font-size:18px}
+  .chest{width:150px;height:150px;margin:14px auto 4px;border-radius:40px;display:grid;place-items:center;font-size:76px;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.02));border:2px solid var(--border);transition:transform .5s,opacity .5s,filter .5s}
+  .chest.tier-free{border-color:rgba(0,245,160,.55);box-shadow:0 0 40px rgba(0,245,160,.28)}
+  .chest.tier-silver{border-color:rgba(200,220,255,.55);box-shadow:0 0 40px rgba(200,220,255,.25)}
+  .chest.tier-gold{border-color:rgba(255,209,102,.65);box-shadow:0 0 50px rgba(255,209,102,.38)}
+  .chest.shake{animation:shake .12s infinite}
+  @keyframes shake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(-5px,2px) rotate(-4deg)}50%{transform:translate(5px,-2px) rotate(4deg)}75%{transform:translate(-3px,-1px) rotate(-2deg)}100%{transform:translate(0,0)}}
+  .chest.opened{transform:scale(1.4) rotate(-8deg);opacity:0;filter:brightness(2.2)}
+  .reel-wrap{position:relative;margin:18px -16px 0;overflow:hidden;opacity:0;transition:opacity .4s;direction:ltr;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:rgba(0,0,0,.35)}
+  .reel-wrap.show{opacity:1}
+  .reel{display:flex;gap:8px;width:max-content;will-change:transform}
+  .reel-cell{width:84px;height:92px;flex-shrink:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.05);border:1px solid var(--border);font-size:11px;font-weight:800;color:var(--text)}
+  .reel-cell .rc-ico{font-size:24px}
+  .reel-cell.z{color:var(--muted)}
+  .reel-cell.lo{border-color:rgba(0,217,245,.45);color:var(--neon2)}
+  .reel-cell.hi{border-color:rgba(139,92,246,.6);color:#c4b5fd;background:rgba(139,92,246,.14)}
+  .reel-cell.gold{border-color:rgba(255,209,102,.75);color:var(--gold);background:rgba(255,209,102,.12)}
+  .reel-cell.picked{box-shadow:0 0 22px rgba(255,209,102,.6)}
+  .reel-pointer{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:linear-gradient(var(--gold),var(--pink));box-shadow:0 0 12px var(--gold);z-index:2;pointer-events:none}
+  .box-result{margin:18px 0 14px;font-weight:900;font-size:17px;min-height:26px;opacity:0;transform:translateY(8px);transition:all .5s}
+  .box-result.show{opacity:1;transform:none}
+  .box-result.win{color:var(--gold)}
+  .box-result.lose{color:var(--muted)}
+
+  /* toast / gate */
+  .toast{position:fixed;top:14px;left:50%;transform:translate(-50%,-160%);padding:13px 18px;border-radius:16px;background:rgba(14,18,38,.96);border:1px solid var(--border);font-weight:700;font-size:14px;z-index:100;transition:transform .35s cubic-bezier(.2,.9,.3,1.2);max-width:92%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .toast.show{transform:translate(-50%,0)}
+  .toast.ok{border-color:rgba(0,245,160,.6)}
+  .toast.err{border-color:rgba(255,62,165,.6)}
+  .gate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(3,4,10,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:50}
+  .gate.show{display:flex}
+  .gate .glass{padding:28px 22px;text-align:center;max-width:380px;width:100%;animation:fade .4s ease}
+  .gate .emoji{font-size:58px;margin-bottom:8px;animation:bob 2s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .gate h2{margin:6px 0 8px;font-size:20px}
+  .gate p{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 18px}
+  .burst{position:fixed;width:8px;height:8px;border-radius:50%;pointer-events:none;z-index:99;animation:burst .9s ease-out forwards}
+  @keyframes burst{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+</style>
 </head>
-<body class="min-h-screen pb-28">
-  <div class="bg-orb w-72 h-72 bg-cyan-500 -top-20 -right-20"></div>
-  <div class="bg-orb w-80 h-80 bg-violet-600 bottom-10 -left-24"></div>
+<body>
+<div class="bg"><div class="grid"></div><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
 
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92%] px-4 py-2.5 rounded-2xl glass text-xs font-bold border border-cyan-400/50 text-center"></div>
-  <div id="app" class="relative z-10 max-w-md mx-auto px-4 pt-3 space-y-4"></div>
+<div class="app">
+  <header>
+    <div>
+      <div class="brand" data-i="brand">DARK TOKEN</div>
+      <div class="brand-sub" data-i="brandSub">Mine · Invite · Earn</div>
+    </div>
+    <div class="hright">
+      <div class="pill">💎 <span id="balTop">0</span></div>
+      <button class="pill" id="langBtn" onclick="toggleLang()">FA</button>
+    </div>
+  </header>
 
-  <nav id="dock" class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md glass rounded-3xl p-1.5 hidden grid-cols-4 gap-1 z-40">
-    <button onclick="setTab('miner')" id="nav-miner" class="rounded-2xl py-2.5 text-[11px] font-bold">⛏ ماینر</button>
-    <button onclick="setTab('tasks')" id="nav-tasks" class="rounded-2xl py-2.5 text-[11px] font-bold">🎁 تسک‌ها</button>
-    <button onclick="setTab('refs')" id="nav-refs" class="rounded-2xl py-2.5 text-[11px] font-bold">👥 رفرال</button>
-    <button onclick="setTab('account')" id="nav-account" class="rounded-2xl py-2.5 text-[11px] font-bold">💼 حساب من</button>
-  </nav>
+  <!-- ================= HOME (miner in the center + 5 features) ================= -->
+  <section class="page active" id="p-home">
+    <div class="alert" id="walletAlert" style="display:none">
+      <div class="ai">👛</div>
+      <div class="at" data-i="walletAlertTitle">Register your wallet to start mining</div>
+      <button class="btn-sm" onclick="show('account')" data-i="walletAlertBtn">Go</button>
+    </div>
 
-  <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
-    const initData = tg?.initData || "";
-    const qsLang = new URLSearchParams(location.search).get("lang");
-    let STATE = null, TAB = "miner", CAPTCHA_Q = "", SIM_REFS = 0, TICK = null;
+    <div class="strip">
+      <div class="s"><b id="stBal">0</b><span data-i="stBalance">Balance</span></div>
+      <div class="s"><b id="stGh">1</b><span data-i="stGh">Hash Power</span></div>
+      <div class="s"><b id="stInv">0</b><span data-i="stInvited">Invited</span></div>
+      <div class="s"><b id="stStreak">0</b><span data-i="stStreak">Day streak</span></div>
+    </div>
 
-    function toast(msg, err=false) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.borderColor = err ? "rgba(244,63,94,.65)" : "rgba(0,240,255,.55)";
-      el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 3600);
-    }
-
-    async function api(path, method="GET", body=null) {
-      const headers = { "Content-Type": "application/json", "X-Telegram-Init-Data": initData };
-      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
-      const data = await res.json();
-      if (!res.ok) { const e = new Error(data.error || "Error"); e.code = data.code; throw e; }
-      return data;
-    }
-
-    function fmtTime(s) {
-      s = Math.max(0, Math.floor(s));
-      const h = String(Math.floor(s/3600)).padStart(2,"0");
-      const m = String(Math.floor((s%3600)/60)).padStart(2,"0");
-      const sec = String(s%60).padStart(2,"0");
-      return `${h}:${m}:${sec}`;
-    }
-
-    function getTier(gh, fa) {
-      const tiers = [
-        { lvl:1, fa:"برنزی", en:"Bronze", min:0, next:5 },
-        { lvl:2, fa:"نقره‌ای", en:"Silver", min:5, next:15 },
-        { lvl:3, fa:"طلایی", en:"Gold", min:15, next:35 },
-        { lvl:4, fa:"کوانتوم دارک", en:"Quantum Dark", min:35, next:75 },
-        { lvl:5, fa:"افسانه‌ای اَپِکس", en:"Apex Obsidian", min:75, next:null },
-      ];
-      let cur = tiers[0];
-      for (const t of tiers) if (gh >= t.min) cur = t;
-      const pct = cur.next ? Math.min(100, ((gh - cur.min) / (cur.next - cur.min)) * 100) : 100;
-      return { ...cur, name: fa ? cur.fa : cur.en, pct };
-    }
-
-    async function load() {
-      STATE = await api("/api/state");
-      const lang = STATE.user.language || qsLang || "fa";
-      document.documentElement.lang = lang;
-      document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
-      render();
-      if (TICK) clearInterval(TICK);
-      TICK = setInterval(() => {
-        if (!STATE || !STATE.miner.active) return;
-        const rate = STATE.miner.capacity / 86400;
-        STATE.miner.mined = Math.min(STATE.miner.capacity, STATE.miner.mined + rate);
-        STATE.miner.remaining = Math.max(0, STATE.miner.remaining - 1);
-        STATE.miner.progress = Math.min(100, (STATE.miner.mined / STATE.miner.capacity) * 100);
-        const cntEl = document.getElementById("live-mined");
-        const tmEl = document.getElementById("live-timer");
-        if (cntEl) cntEl.textContent = STATE.miner.mined.toFixed(4);
-        if (tmEl) tmEl.textContent = fmtTime(STATE.miner.remaining);
-      }, 1000);
-    }
-
-    function setTab(t) { TAB = t; render(); window.scrollTo({top:0, behavior:'smooth'}); }
-
-    async function chooseLang(l) {
-      await api("/api/lang", "POST", { language: l });
-      await load();
-    }
-
-    async function verifyChannels() {
-      try { await api("/api/verify_channels", "POST"); toast("✅ تایید شد!"); await load(); }
-      catch (e) { toast(e.message, true); }
-    }
-
-    async function fetchCaptcha() {
-      const d = await api("/api/captcha");
-      CAPTCHA_Q = d.question; render();
-    }
-
-    async function submitCaptcha(e) {
-      e.preventDefault();
-      const val = document.getElementById("cap-in").value;
-      try { await api("/api/captcha", "POST", { answer: val }); toast("✅ تایید شد!"); await load(); }
-      catch { toast("❌ پاسخ نادرست بود", true); await fetchCaptcha(); }
-    }
-
-    async function registerWallet(e) {
-      e.preventDefault();
-      const wallet = document.getElementById("reg-wallet").value.trim();
-      const ok = document.getElementById("reg-confirm").checked;
-      if (!ok) { toast("لطفا تیک تایید دائمی بودن آدرس را بزنید", true); return; }
-      try {
-        await api("/api/wallet", "POST", { ton_wallet: wallet });
-        toast("✅ کیف پول ثبت و برای همیشه قفل شد! اکنون +10 GH را از بخش تسک‌ها بگیرید.");
-        await load();
-      } catch (err) { toast(err.message, true); }
-    }
-
-    async function claimWalletBonus() {
-      try {
-        const d = await api("/api/tasks/wallet_bonus", "POST");
-        toast(`⚡ تبریک! +${d.bonus_gh} GH به ماینر شما اضافه شد!`);
-        await load();
-      } catch (err) { toast(err.message, true); }
-    }
-
-    async function startMiner() {
-      if (!STATE.user.ton_wallet) {
-        toast("⚠️ اول باید ولت TON خود را در بخش حساب من ثبت کنید!", true);
-        setTab("account");
-        return;
-      }
-      try {
-        const d = await api("/api/miner/start", "POST");
-        toast(d.referral_credited ? "🚀 ماینر روشن شد و پاداش معرف ثبت گردید!" : "🚀 ماینر دارک توکن روشن شد!");
-        await load();
-      } catch (e) {
-        if (e.code === "WALLET_REQUIRED") setTab("account");
-        toast(e.message, true);
-      }
-    }
-
-    async function claimMiner() {
-      try {
-        const d = await api("/api/miner/claim", "POST");
-        toast(`+${d.claimed} DARK دریافت شد!`);
-        await load();
-      } catch (e) { toast(e.message, true); }
-    }
-
-    async function claimDaily() {
-      try {
-        const d = await api("/api/tasks/daily", "POST");
-        toast(`✅ روز ${d.day}: +${d.reward} DARK`);
-        await load();
-      } catch (e) { toast(e.message, true); }
-    }
-
-    async function claimTask(id) {
-      try {
-        const d = await api("/api/tasks/claim", "POST", { task_id: id });
-        toast(`+${d.reward} DARK`);
-        await load();
-      } catch (e) { toast(e.message, true); }
-    }
-
-    async function submitWithdraw(e) {
-      e.preventDefault();
-      const amount_dark = Number(document.getElementById("wd-amt").value);
-      try {
-        await api("/api/withdraw", "POST", { amount_dark });
-        toast("✅ درخواست برداشت ثبت شد و به کیف پول قفل‌شده شما واریز می‌شود!");
-        await load();
-      } catch (err) { toast(err.message, true); }
-    }
-
-    function updateCalc(v) {
-      SIM_REFS = Number(v);
-      const gh = STATE.user.gh_power + SIM_REFS * STATE.config.ref_reward_gh;
-      const d = gh * STATE.config.mining_rate_per_gh;
-      document.getElementById("calc-h").textContent = (d/24).toFixed(2);
-      document.getElementById("calc-d").textContent = d.toFixed(1);
-      document.getElementById("calc-w").textContent = (d*7).toFixed(0);
-      document.getElementById("calc-m").textContent = (d*30).toFixed(0);
-      document.getElementById("calc-lbl").textContent = `+${SIM_REFS} (+${SIM_REFS*STATE.config.ref_reward_gh} GH)`;
-    }
-
-    function render() {
-      const app = document.getElementById("app");
-      const dock = document.getElementById("dock");
-      const { user, config, miner, network_stats, leaderboard, forced_channels, tasks, withdrawals, referrals, daily } = STATE;
-      const fa = (user.language || "fa") === "fa";
-
-      if (!user.language) {
-        dock.classList.add("hidden");
-        app.innerHTML = `<div class="glass rounded-3xl p-7 text-center space-y-4 mt-16">
-          <h1 class="text-2xl font-extrabold neon-txt">دارک توکن • DARK TOKEN</h1>
-          <p class="text-sm text-slate-300">زبان ربات را انتخاب کنید / Choose language</p>
-          <button onclick="chooseLang('fa')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇮🇷 فارسی</button>
-          <button onclick="chooseLang('en')" class="w-full btn-neon rounded-2xl py-4 font-bold">🇬🇧 English</button>
-        </div>`;
-        return;
-      }
-
-      if (config.force_join_enabled && !user.channels_verified && forced_channels.length) {
-        dock.classList.add("hidden");
-        app.innerHTML = `<div class="glass rounded-3xl p-6 space-y-4 mt-10">
-          <h2 class="text-lg font-bold text-center">${fa ? "عضویت اجباری در کانال‌ها" : "Mandatory Channels"}</h2>
-          ${forced_channels.map(c => `<a href="${c.invite_url}" target="_blank" class="flex justify-between items-center p-3.5 rounded-2xl bg-white/5 border border-white/10">
-            <div><div class="text-sm font-bold">${fa ? c.title_fa : c.title_en}</div><div class="text-xs text-slate-400 mono">${c.username}</div></div>
-            <span class="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs">${fa ? "عضویت" : "Join"}</span></a>`).join("")}
-          <button onclick="verifyChannels()" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "عضو شدم، بررسی کن" : "Joined, Verify"}</button>
-        </div>`;
-        return;
-      }
-
-      if (config.captcha_enabled && !user.captcha_verified) {
-        dock.classList.add("hidden");
-        if (!CAPTCHA_Q) { fetchCaptcha(); return; }
-        app.innerHTML = `<form onsubmit="submitCaptcha(event)" class="glass rounded-3xl p-6 space-y-4 mt-12 text-center">
-          <h2 class="text-lg font-bold">${fa ? "تایید امنیتی (کپچا)" : "Math Captcha"}</h2>
-          <div class="p-4 rounded-2xl bg-black/50 border border-cyan-400/40 mono text-3xl font-bold text-cyan-300" dir="ltr">${CAPTCHA_Q}</div>
-          <input id="cap-in" type="number" required class="w-full rounded-2xl bg-white/5 border border-white/20 p-3 text-center mono text-xl" placeholder="?" />
-          <button type="submit" class="w-full btn-neon rounded-2xl py-3.5 font-bold">${fa ? "تایید و ورود" : "Verify & Enter"}</button>
-        </form>`;
-        return;
-      }
-
-      // Main 4-Tab Dock
-      dock.classList.remove("hidden"); dock.classList.add("grid");
-      ["miner","tasks","refs","account"].forEach(k => {
-        const el = document.getElementById(`nav-${k}`);
-        el.className = k === TAB ? "rounded-2xl py-2.5 text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40" : "rounded-2xl py-2.5 text-[11px] text-slate-400";
-      });
-      document.getElementById("nav-miner").textContent = fa ? "⛏ ماینر" : "⛏ Miner";
-      document.getElementById("nav-tasks").textContent = fa ? "🎁 تسک‌ها" : "🎁 Tasks";
-      document.getElementById("nav-refs").textContent = fa ? "👥 رفرال" : "👥 Refs";
-      document.getElementById("nav-account").textContent = fa ? "💼 حساب من" : "💼 Account";
-
-      // Header STRICTLY says "دارک توکن" / "Dark Token"
-      const header = `<div class="flex justify-between items-center pb-1">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-400/25 to-violet-500/30 border border-cyan-400/35 flex items-center justify-center font-extrabold text-cyan-300">◈</div>
-          <div>
-            <div class="text-xs font-extrabold text-white">${fa ? "دارک توکن" : "Dark Token"}</div>
-            <div class="mono text-sm font-extrabold text-cyan-300" dir="ltr">${Number(user.balance_dark).toFixed(2)} DARK</div>
-          </div>
+    <div class="glass miner-card" id="minerCard">
+      <div class="mhead">
+        <h2 data-i="minerTitle">Crypto Miner</h2>
+        <span class="tag gray" id="statusTag">…</span>
+      </div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 260 260">
+          <defs>
+            <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#00f5a0"/>
+              <stop offset="1" stop-color="#00d9f5"/>
+            </linearGradient>
+          </defs>
+          <circle cx="130" cy="130" r="110" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14"/>
+          <circle id="ringFg" class="ring-fg" cx="130" cy="130" r="110" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="691.15" stroke-dashoffset="691.15"/>
+        </svg>
+        <div class="ring-center">
+          <div class="pick">⛏️</div>
+          <div class="big" id="tankVal">0.0000</div>
+          <div class="lbl" data-i="tankLabel">DARK IN TANK</div>
         </div>
-        <button onclick="chooseLang('${fa?'en':'fa'}')" class="px-3 py-1.5 rounded-xl glass text-xs font-bold text-cyan-300">${fa?"EN":"FA"}</button>
-      </div>`;
+      </div>
+      <div class="status" id="minerStatus">…</div>
+      <div class="btns">
+        <button class="btn-neon pulse" id="startBtn" onclick="minerStart()" style="display:none">⚡</button>
+        <button class="btn-neon btn-alt" id="claimBtn" onclick="minerClaim()" style="display:none">💰</button>
+      </div>
+      <div class="pbar"><i id="cycleBar" style="width:0%"></i></div>
+      <div class="pbar-l"><span data-i="progress">Cycle progress</span><span id="cyclePct">0%</span></div>
+      <div class="mstats">
+        <div class="mstat"><b id="rateHour">0</b><span data-i="perHour">DARK / hour</span></div>
+        <div class="mstat"><b id="timeLeft">--:--:--</b><span data-i="timeLeft">Time left</span></div>
+        <div class="mstat"><b id="endsAt">--:--</b><span data-i="endsAt">Ends at</span></div>
+      </div>
+      <p class="info" data-i="minerInfo"></p>
+    </div>
 
-      if (TAB === "miner") {
-        const tier = getTier(user.gh_power, fa);
-        const r = 100, circ = 2 * Math.PI * r, off = circ - (miner.progress / 100) * circ;
-        const hasW = Boolean(user.ton_wallet);
-        const baseD = (user.gh_power + SIM_REFS * config.ref_reward_gh) * config.mining_rate_per_gh;
-        app.innerHTML = header +
-          // 1. Live Network Stats Bar
-          `<div class="glass rounded-2xl p-3 grid grid-cols-3 gap-2 text-center">
-            <div><div class="mono text-sm font-extrabold text-emerald-400">${network_stats.active_miners}</div><div class="text-[10px] text-slate-400">${fa?"ماینر فعال":"Active"}</div></div>
-            <div class="border-x border-white/10"><div class="mono text-sm font-extrabold text-cyan-300">${network_stats.total_gh} GH</div><div class="text-[10px] text-slate-400">${fa?"قدرت شبکه":"Net GH"}</div></div>
-            <div><div class="mono text-sm font-extrabold text-violet-300">${network_stats.total_dark}</div><div class="text-[10px] text-slate-400">${fa?"موجودی کل":"Supply"}</div></div>
-          </div>` +
-          // 2. Tier Progress Card
-          `<div class="glass rounded-2xl p-3 flex items-center justify-between gap-3 border-cyan-400/20">
-            <div><div class="text-[10px] text-slate-400">${fa?"سطح ماینر شما":"Miner Tier"} • LVL ${tier.lvl}</div><div class="text-xs font-extrabold text-amber-300">${tier.name}</div></div>
-            <div class="w-28"><div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-gradient-to-r from-cyan-400 to-violet-500" style="width:${tier.pct}%"></div></div>
-            <div class="mono text-[9px] text-slate-400 text-end mt-0.5" dir="ltr">${tier.next ? `${user.gh_power}/${tier.next} GH` : "MAX"}</div></div>
-          </div>` +
-          // 3. CENTERED MINER REACTOR CARD
-          `<div class="glass rounded-3xl p-5 space-y-4 border-cyan-400/25">
-            <div class="flex justify-between items-center text-[11px]">
-              <span class="px-3 py-1 rounded-full ${miner.is_full?'bg-amber-500/20 text-amber-300':miner.active?'bg-emerald-500/20 text-emerald-300':'bg-white/10 text-slate-300'} font-bold">${miner.is_full?(fa?"مخزن پر شد (متوقف)":"Tank Full"):miner.active?(fa?"ماینر فعال است":"Active"):(fa?"ماینر خاموش است":"Offline")}</span>
-              <span class="mono font-bold text-cyan-300">${user.gh_power} GH/s</span>
-            </div>
-            <div class="relative flex items-center justify-center py-2">
-              <div class="relative w-[228px] h-[228px] flex items-center justify-center">
-                <div class="absolute inset-1 rounded-full border border-dashed ${miner.active?'border-cyan-400/45 spin-a':'border-white/10'}"></div>
-                <div class="absolute inset-5 rounded-full border border-dotted ${miner.active?'border-violet-400/45 spin-b':'border-white/5'}"></div>
-                <svg class="w-[228px] h-[228px] -rotate-90" viewBox="0 0 228 228">
-                  <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${miner.is_full?'#f59e0b':'#00F0FF'}"/><stop offset="100%" stop-color="#8B5CF6"/></linearGradient></defs>
-                  <circle cx="114" cy="114" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="10" fill="none"/>
-                  <circle cx="114" cy="114" r="${r}" stroke="url(#g)" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/>
-                </svg>
-                <div class="absolute w-[154px] h-[154px] rounded-full bg-gradient-to-br from-[#0e1424] to-[#06070d] border border-cyan-400/30 flex flex-col items-center justify-center shadow-[0_0_40px_rgba(0,240,255,.25)]">
-                  ${!hasW && !miner.active ? `<div class="text-xl mb-1">🔒</div>` : ``}
-                  <div id="live-mined" class="mono text-xl font-extrabold neon-txt" dir="ltr">${miner.mined.toFixed(4)}</div>
-                  <div class="text-[9px] text-cyan-300 font-bold tracking-widest">DARK</div>
-                  <div id="live-timer" class="mono text-[10px] mt-1 px-2.5 py-0.5 rounded-full bg-black/50 text-white" dir="ltr">${fmtTime(miner.remaining)}</div>
-                </div>
-              </div>
-            </div>
-            ${!hasW ? `<button onclick="setTab('account')" class="w-full rounded-2xl py-3 bg-amber-400 text-black text-xs font-extrabold">${fa?"🔒 اول ولت TON ثبت کنید (+10 GH)":"🔒 Register TON Wallet First (+10 GH)"}</button>` : ""}
-            ${miner.is_full ? `<button onclick="claimMiner()" class="w-full rounded-2xl py-3.5 bg-amber-400 text-black font-extrabold text-sm">${fa?"دریافت توکن‌های مخزن":"Claim Tank"}</button>`
-              : !miner.active ? `<button onclick="startMiner()" class="w-full btn-neon rounded-2xl py-3.5 font-extrabold text-sm">${fa?"روشن کردن ماینر":"Start Miner"}</button>`
-              : `<button onclick="claimMiner()" class="w-full rounded-2xl py-3 glass text-xs font-bold">${fa?"دریافت موجودی مخزن":"Claim Tank"}</button>`}
-          </div>` +
-          // 4. Interactive Profit Calculator
-          `<div class="glass rounded-3xl p-4 space-y-2.5">
-            <div class="flex justify-between text-xs font-bold"><span>🧮 ${fa?"ماشین‌حساب درآمد ماینر":"Yield Calculator"}</span><span id="calc-lbl" class="mono text-violet-300">+${SIM_REFS} (+${SIM_REFS*config.ref_reward_gh} GH)</span></div>
-            <div class="grid grid-cols-4 gap-2 text-center">
-              <div class="bg-white/5 rounded-xl p-2"><div id="calc-h" class="mono text-xs font-bold">${(baseD/24).toFixed(2)}</div><div class="text-[9px] text-slate-400">${fa?"ساعتی":"1h"}</div></div>
-              <div class="bg-white/5 rounded-xl p-2"><div id="calc-d" class="mono text-xs font-bold">${baseD.toFixed(1)}</div><div class="text-[9px] text-slate-400">${fa?"روزانه":"24h"}</div></div>
-              <div class="bg-white/5 rounded-xl p-2"><div id="calc-w" class="mono text-xs font-bold">${(baseD*7).toFixed(0)}</div><div class="text-[9px] text-slate-400">${fa?"هفتگی":"7d"}</div></div>
-              <div class="bg-white/5 rounded-xl p-2"><div id="calc-m" class="mono text-xs font-bold">${(baseD*30).toFixed(0)}</div><div class="text-[9px] text-slate-400">${fa?"ماهانه":"30d"}</div></div>
-            </div>
-            <input type="range" min="0" max="30" value="${SIM_REFS}" oninput="updateCalc(this.value)" class="w-full accent-cyan-400"/>
-          </div>` +
-          // 5. Leaderboard
-          `<div class="glass rounded-3xl p-4 space-y-2">
-            <div class="text-xs font-bold">🏆 ${fa?"برترین ماینرهای شبکه":"Top Miners"}</div>
-            ${leaderboard.map(x => `<div class="flex justify-between items-center text-xs p-2 rounded-xl ${x.is_me?'bg-cyan-500/15 border border-cyan-400/35':'bg-white/5'}">
-              <span>#${x.rank} ${x.first_name}</span><span class="mono font-bold text-cyan-300">${x.gh_power} GH</span></div>`).join("")}
-          </div>`;
-      } else if (TAB === "tasks") {
-        app.innerHTML = header +
-          // Featured Wallet Registration Task (+10 GH)
-          `<div class="glass rounded-3xl p-4 space-y-3 border-cyan-400/40">
-            <div class="flex justify-between items-start gap-2">
-              <div><div class="text-[10px] font-bold text-cyan-300">⚡ ${fa?"تسک ویژه کیف پول":"Special Wallet Task"}</div>
-              <div class="text-sm font-extrabold">${fa?"ثبت و تایید کیف پول TON":"Register TON Wallet"}</div>
-              <div class="text-[11px] text-slate-300">${fa?"با ثبت و قفل کردن ولت تون خود، ۱۰ قدرت ماینر بگیرید!":"Register your TON wallet to earn +10 GH!"}</div></div>
-              <span class="mono text-xs font-extrabold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 shrink-0">+${config.wallet_task_reward_gh} GH</span>
-            </div>
-            ${user.wallet_task_claimed ? `<div class="py-2 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold text-center">✅ ${fa?"دریافت شد":"Claimed"}</div>`
-              : user.ton_wallet ? `<button onclick="claimWalletBonus()" class="w-full btn-neon rounded-xl py-2.5 text-xs font-extrabold">${fa?"بررسی و دریافت +10 GH":"Verify & Claim +10 GH"}</button>`
-              : `<button onclick="setTab('account')" class="w-full rounded-xl py-2.5 bg-amber-400 text-black text-xs font-extrabold">${fa?"ابتدا ثبت ولت":"Register Wallet First"}</button>`}
-          </div>` +
-          // 7-Day Daily Streak
-          `<div class="glass rounded-3xl p-4 space-y-3">
-            <h3 class="font-bold text-sm">📅 ${fa?"پاداش حضور روزانه (۷ روزه)":"7-Day Daily Check-In"}</h3>
-            <div class="grid grid-cols-4 gap-2">${daily.rewards.map((r,i)=>`<div class="p-2 rounded-xl text-center border ${daily.streak_day>=i+1?'bg-emerald-500/20 border-emerald-400/40':'bg-white/5 border-white/10'}">
-              <div class="text-[10px]">${fa?"روز":"D"} ${i+1}</div><div class="mono font-bold text-cyan-300">+${r}</div></div>`).join("")}</div>
-            <button onclick="claimDaily()" ${daily.remaining_seconds>0?"disabled":""} class="w-full btn-neon rounded-2xl py-3 text-xs font-bold disabled:opacity-50">${daily.remaining_seconds>0?fmtTime(daily.remaining_seconds):(fa?"دریافت پاداش امروز":"Claim Today")}</button>
-          </div>` +
-          tasks.map(t => `<div class="glass rounded-2xl p-4 flex justify-between items-center gap-3">
-            <div><div class="text-sm font-bold">${fa?t.title_fa:t.title_en}</div><div class="mono text-xs text-cyan-300">+${t.reward_dark} DARK</div></div>
-            ${t.claimed ? `<span class="text-xs text-emerald-400 font-bold">✅</span>` : `<div class="flex gap-2">
-              <a href="${t.target_url}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">${fa?"عضویت":"Join"}</a>
-              <button onclick="claimTask(${t.id})" class="btn-neon px-3 py-1.5 rounded-xl text-xs font-bold">${fa?"بررسی":"Claim"}</button></div>`}
-          </div>`).join("");
-      } else if (TAB === "refs") {
-        const link = `https://t.me/${STATE.bot_username}?start=ref_${user.tg_id}`;
-        app.innerHTML = header + `<div class="glass rounded-3xl p-5 space-y-3">
-          <div class="mono text-xl font-extrabold neon-txt" dir="ltr">+${config.ref_reward_dark} DARK & +${config.ref_reward_gh} GH</div>
-          <input readonly dir="ltr" value="${link}" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-xs mono text-cyan-300" />
-          <button onclick="navigator.clipboard.writeText('${link}');toast('کپی شد!')" class="w-full btn-neon rounded-2xl py-3 text-xs font-bold">${fa?"کپی لینک دعوت":"Copy Referral Link"}</button>
-          <p class="text-[11px] text-slate-300 leading-6">${fa?"برای حساب شدن زیرمجموعه باید کاربر از لینک شما وارد شود، عضو کانال‌های اجباری شود، کپچا را حل کند، کیف پول TON ثبت کرده و ماینر را روشن کند.":"Referred friend must enter via link, join required channels, solve captcha, lock a TON wallet, and start mining."}</p>
-        </div>` + `<div class="space-y-2">${referrals.map(r=>`<div class="glass rounded-2xl p-3 flex justify-between text-xs"><span>${r.first_name}</span><span>${r.ref_awarded?"✅":"⏳"}</span></div>`).join("")}</div>`;
-      } else {
-        const locked = Boolean(user.ton_wallet);
-        app.innerHTML = header +
-          // Permanent Unique TON Wallet Registration Card
-          `<div class="glass rounded-3xl p-5 space-y-3 ${locked?'border-emerald-400/35':'border-amber-400/45'}">
-            <div class="flex justify-between items-center">
-              <h3 class="font-bold text-sm">💼 ${fa?"ثبت کیف پول TON (دائمی)":"Permanent TON Wallet"}</h3>
-              ${locked ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">🔒 ${fa?"قفل دائم":"Locked"}</span>` : ""}
-            </div>
-            ${locked ? `<div class="p-3 rounded-xl bg-black/45 border border-emerald-400/25 mono text-[11px] text-emerald-200 break-all" dir="ltr">${user.ton_wallet}</div>
-              <p class="text-[10px] text-slate-400 text-center">${fa?"این آدرس غیرقابل تغییر است و تمام برداشت‌ها به همین کیف پول ارسال می‌شود.":"Locked forever. All withdrawals route automatically to this address."}</p>`
-            : `<form onsubmit="registerWallet(event)" class="space-y-3">
-                <div class="p-3 rounded-xl bg-amber-500/12 border border-amber-400/35 text-[11px] text-amber-100 leading-relaxed">
-                  ⚠️ <b>${fa?"هشدار مهم!":"Warning!"}</b> ${fa?"حتما آدرس صحیح کیف پول TON وارد کنید. پس از ثبت، دیگر به هیچ وجه قابل تغییر نخواهد بود و هر کیف پول فقط یکبار مجاز است.":"Verify your TON wallet carefully. Once locked it CANNOT be changed, and duplicates are rejected."}
-                </div>
-                <input id="reg-wallet" dir="ltr" required placeholder="UQ... / EQ... TON Address" class="w-full rounded-xl bg-black/45 border border-white/15 p-3 text-xs mono" />
-                <label class="flex items-start gap-2 text-[11px] text-slate-200"><input id="reg-confirm" type="checkbox" class="mt-0.5 accent-cyan-400"/><span>${fa?"مطمئنم آدرس درست است و دیگر قابل تغییر نیست.":"I confirm this address is correct and irreversible."}</span></label>
-                <button type="submit" class="w-full btn-neon rounded-2xl py-3 font-extrabold text-sm">${fa?"🔒 ثبت ولت":"🔒 Register Wallet"}</button>
-              </form>`}
-          </div>` +
-          // Amount-Only Withdrawal Form (auto-routed to locked wallet!)
-          `<form onsubmit="submitWithdraw(event)" class="glass rounded-3xl p-5 space-y-3">
-            <h3 class="font-bold text-sm">💸 ${fa?`برداشت دارک (حداقل ${config.min_withdrawal})`:`Withdraw (Min ${config.min_withdrawal})`}</h3>
-            <p class="text-[11px] text-slate-400">${locked ? (fa?"مبلغ مستقیما به کیف پول ثبت‌شده بالا واریز می‌شود.":"Sent automatically to your locked wallet above.") : (fa?"ابتدا کیف پول خود را در بالا ثبت کنید.":"Register your wallet above first.")}</p>
-            <input id="wd-amt" dir="ltr" type="number" min="${config.min_withdrawal}" required ${locked?"":"disabled"} placeholder="${config.min_withdrawal}" class="w-full rounded-xl bg-black/50 border border-white/15 p-3 text-sm mono disabled:opacity-45" />
-            <button type="submit" ${locked?"":"disabled"} class="w-full btn-neon rounded-2xl py-3 font-bold text-sm disabled:opacity-45">${fa?"ثبت درخواست برداشت":"Submit Withdrawal"}</button>
-          </form>` +
-          withdrawals.map(w=>`<div class="glass rounded-2xl p-3 flex justify-between items-center text-xs"><span class="mono font-bold">${w.amount_dark} DARK</span><span>${w.status}</span></div>`).join("");
-      }
+    <div class="sec"><span data-i="quickTitle">Quick access</span><small data-i="quickSub">5 features</small></div>
+    <div class="tiles">
+      <button class="tile" onclick="openSheet('leader')"><span class="ti">🏆</span><b data-i="tLeader">Leaderboard</b><span data-i="dLeader">Top referrers</span></button>
+      <button class="tile" onclick="openSheet('activity')"><span class="ti">📜</span><b data-i="tActivity">Activity</b><span data-i="dActivity">Your history</span></button>
+      <button class="tile" onclick="openSheet('network')"><span class="ti">🌐</span><b data-i="tNetwork">Network</b><span data-i="dNetwork">Live stats</span></button>
+      <button class="tile" onclick="openSheet('ach')"><span class="ti">🎖</span><b data-i="tAch">Achievements</b><span data-i="dAch">Badges & goals</span></button>
+      <button class="tile" onclick="openSheet('guide')"><span class="ti">📖</span><b data-i="tGuide">Guide</b><span data-i="dGuide">How it works</span></button>
+    </div>
+
+    <div class="glass check">
+      <h4 style="margin:0 0 6px;font-size:15px" data-i="checkTitle">Your checklist</h4>
+      <div class="ckrow" id="ck1"><span class="ckdot">1</span><span data-i="ck1">Register wallet</span><span class="go tag gray" data-i="ckGo1" style="cursor:pointer" onclick="show('account')">→</span></div>
+      <div class="ckrow" id="ck2"><span class="ckdot">2</span><span data-i="ck2">Start miner</span></div>
+      <div class="ckrow" id="ck3"><span class="ckdot">3</span><span data-i="ck3">Invite a friend</span><span class="go tag gray" style="cursor:pointer" onclick="show('referral')">→</span></div>
+      <div class="ckrow" id="ck4"><span class="ckdot">4</span><span data-i="ck4">Claim daily reward</span><span class="go tag gray" style="cursor:pointer" onclick="show('tasks')">→</span></div>
+    </div>
+  </section>
+
+  <!-- ================= ACCOUNT ================= -->
+  <section class="page" id="p-account">
+    <div class="glass hero-balance">
+      <div class="lbl" data-i="balance">AVAILABLE BALANCE</div>
+      <div class="big" id="balBig">0</div>
+      <div class="muted">DARK TOKEN</div>
+    </div>
+    <div class="two">
+      <div class="glass box"><b id="ghBig">1</b><span data-i="stGh">Hash Power</span></div>
+      <div class="glass box"><b id="accInv">0</b><span data-i="stInvited">Invited</span></div>
+    </div>
+
+    <div class="glass card" id="walletCard">
+      <h4><span>👛</span><span data-i="walletTitle">Wallet address</span></h4>
+      <div id="walletLocked" style="display:none">
+        <div class="lockbox">
+          <div style="font-weight:800;font-size:13px">🔒 <span data-i="walletLocked">Wallet registered</span></div>
+          <div class="addr" id="walletShow"></div>
+          <div class="muted" style="margin-top:8px" data-i="walletLockedNote">This address is permanent and cannot be changed. All withdrawals are sent here.</div>
+        </div>
+      </div>
+      <div id="walletForm" style="display:none">
+        <div class="warn" data-i="walletWarn">⚠️ Enter your wallet address very carefully. Once registered it CANNOT be changed, and every withdrawal will be sent only to this address.</div>
+        <input id="walletIn" data-ph="walletPh" placeholder="Paste your wallet address" autocomplete="off" spellcheck="false" oninput="walletInput()" />
+        <label class="chk"><input type="checkbox" id="walletChk" onchange="walletInput()" /><span data-i="walletCheck">I confirm this address is correct and I understand it cannot be changed.</span></label>
+        <button class="btn-neon" id="walletSave" onclick="saveWallet()" disabled data-i="saveWallet">Register wallet</button>
+      </div>
+    </div>
+
+    <div class="glass card">
+      <h4><span>🎁</span><span data-i="giftTitle">Gift code</span></h4>
+      <div class="muted" data-i="giftDesc"></div>
+      <div class="inrow" style="margin-top:12px">
+        <input id="giftIn" data-ph="giftPh" placeholder="Enter gift code" autocomplete="off" spellcheck="false" style="text-transform:uppercase" />
+        <button class="btn-sm" id="giftBtn" onclick="redeemGift()" data-i="giftBtn">Redeem</button>
+      </div>
+    </div>
+
+    <div class="sec"><span data-i="boxTitle">Lucky boxes</span><small data-i="boxSubtitle">Open boxes and win GH</small></div>
+    <div id="boxList"></div>
+
+    <div class="glass card">
+      <h4><span>💸</span><span data-i="withdrawTitle">Withdraw DARK</span></h4>
+      <div id="wdLocked" class="muted" style="display:none;margin-bottom:10px" data-i="needWalletWd">Register a wallet first to withdraw.</div>
+      <div class="inrow">
+        <input id="wdAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="1000" />
+        <button class="btn-ghost" onclick="setMax()" data-i="maxBtn">MAX</button>
+      </div>
+      <div class="sendto" id="sendTo"></div>
+      <div class="muted" style="margin-bottom:12px"><span data-i="minHint">Minimum withdrawal</span>: <b id="minHint" style="color:var(--gold)">1000</b> DARK</div>
+      <button class="btn-neon" id="wdBtn" onclick="withdraw()" data-i="withdrawBtn">Request Withdrawal</button>
+    </div>
+
+    <div class="sec"><span data-i="historyTitle">Withdrawal history</span></div>
+    <div id="wdList"></div>
+  </section>
+
+  <!-- ================= REFERRAL ================= -->
+  <section class="page" id="p-referral">
+    <div class="glass card" style="margin-top:14px">
+      <h4><span>🔗</span><span data-i="linkTitle">Your invite link</span></h4>
+      <div class="linkbox" id="refLink">…</div>
+      <div class="two" style="margin-top:12px">
+        <button class="btn-ghost" style="width:100%;padding:13px" onclick="copyRef()" data-i="copyBtn">Copy</button>
+        <button class="btn-neon" style="padding:13px;font-size:14px" onclick="shareRef()" data-i="shareBtn">Share</button>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="glass box"><b id="refInv">0</b><span data-i="invited">Invited</span></div>
+      <div class="glass box"><b id="refCred" style="color:var(--neon)">0</b><span data-i="credited">Verified</span></div>
+    </div>
+    <div class="glass box" style="margin-top:10px"><b id="refEarn" class="reward">0</b><span data-i="earned">Earned DARK</span></div>
+
+    <div class="glass card progress-ref">
+      <h4><span>🎯</span><span data-i="milestoneTitle">Next milestone</span></h4>
+      <div class="muted" id="msText"></div>
+      <div class="pbar" style="margin-top:10px"><i id="msBar" style="width:0%"></i></div>
+    </div>
+
+    <div class="glass card">
+      <h4><span>📋</span><span data-i="rulesTitle">How referrals work</span></h4>
+      <ol class="rules">
+        <li data-i="rule1">Your friend must open the bot through your link.</li>
+        <li data-i="rule2">Join all required channels.</li>
+        <li data-i="rule3">Solve the math puzzle.</li>
+        <li data-i="rule4">Enter the mini app and start the miner.</li>
+        <li id="rule5">…</li>
+      </ol>
+    </div>
+
+    <div class="sec"><span data-i="friendsTitle">Your friends</span></div>
+    <div id="refList"></div>
+  </section>
+
+  <!-- ================= TASKS ================= -->
+  <section class="page" id="p-tasks">
+    <div class="sec" style="margin-top:14px"><span data-i="dailyTitle">Daily check-in</span><small data-i="dailySub">7-day cycle</small></div>
+    <div class="glass card" style="margin-top:0">
+      <div class="days" id="days"></div>
+      <div style="margin-top:14px"><button class="btn-neon" id="dailyBtn" onclick="claimDaily()">…</button></div>
+    </div>
+
+    <div class="sec"><span data-i="taskWalletTitle">Special task</span></div>
+    <div id="wtaskBox"></div>
+
+    <div class="sec"><span data-i="taskRefTitle">Referral milestones</span></div>
+    <div id="milestoneBox"></div>
+
+    <div class="sec"><span data-i="channelTasksTitle">Channel tasks</span></div>
+    <div id="taskList"></div>
+  </section>
+</div>
+
+<nav class="glass nav">
+  <button data-tab="home" onclick="show('home')"><span class="ic">🏠</span><span data-i="tabHome">Home</span></button>
+  <button data-tab="account" onclick="show('account')"><span class="ic">👤</span><span data-i="tabAccount">Account</span></button>
+  <button data-tab="referral" onclick="show('referral')"><span class="ic">👥</span><span data-i="tabReferral">Referral</span></button>
+  <button data-tab="tasks" onclick="show('tasks')"><span class="ic">✅</span><span data-i="tabTasks">Tasks</span></button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sheet-head"><h3 id="sheetTitle"></h3><button onclick="closeSheet()">✕</button></div>
+  <div id="sheetBody"></div>
+</div>
+
+<div class="gate" id="gate">
+  <div class="glass">
+    <div class="emoji" id="gateEmoji">🔐</div>
+    <h2 id="gateTitle">…</h2>
+    <p id="gateText">…</p>
+    <button class="btn-neon" id="gateBtn" style="display:none" onclick="openBot()">…</button>
+    <div style="margin-top:14px"><button class="btn-ghost" onclick="toggleLang()">🌐 EN / FA</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#05060d'); tg.setBackgroundColor('#05060d'); } catch (e) {} }
+
+const I18N = {
+  en: {
+    boxTitle:"Lucky boxes", boxSubtitle:"Open boxes and win GH", boxFree:"Free Box", boxSilver:"Silver Box", boxGold:"Gold Box",
+    boxFreeDesc:"Free every 24 hours", boxPaidDesc:"Open with DARK tokens", boxChance:"Win chance: {p}%", boxOpen:"Open", boxCost:"Open · {c} DARK",
+    boxNext:"Next free in {t}", boxReady:"Ready to open!", boxDrops:"📊 Drop table", boxDropsTitle:"Drop table — {name}", boxEmpty:"Empty",
+    boxPrize:"🎉 You won {v} GH!", boxNothing:"😢 Empty box — better luck next time!", boxClose:"Continue", boxConfirm:"Open {name} for {c} DARK?",
+    err_box_cooldown:"Free box is not ready yet.", k_box:"Lucky box",
+    giftTitle:"Gift code", giftDesc:"Have a gift code? Enter it below to claim the reward. Each code can be used once per user and expires when its capacity is full.", giftPh:"Enter gift code", giftBtn:"Redeem", giftOk:"🎁 Gift redeemed! +{amount} {type}",
+    taskRefTitle:"Referral milestones", msTitle:"{n} verified referrals", msLocked:"{c} / {n} referrals", msClaim:"Claim {gh} GH",
+    err_gift_invalid:"Invalid gift code.", err_gift_expired:"This gift code has expired (capacity full or disabled).", err_gift_used:"You have already used this gift code.",
+    err_milestone_locked:"You haven't reached this milestone yet.", err_check_failed:"Couldn't verify channel membership right now. Please try again later.",
+    k_gift:"Gift code", k_milestone:"Referral milestone",
+    brand:"DARK TOKEN", brandSub:"Mine · Invite · Earn",
+    tabHome:"Home", tabAccount:"Account", tabReferral:"Referral", tabTasks:"Tasks",
+    walletAlertTitle:"Register your wallet first to start mining!", walletAlertBtn:"Go",
+    stBalance:"Balance", stGh:"Hash Power (GH)", stInvited:"Invited", stStreak:"Day streak",
+    minerTitle:"Crypto Miner", tankLabel:"DARK IN TANK", progress:"Cycle progress", perHour:"DARK / hour", timeLeft:"Time left", endsAt:"Ends at",
+    minerInfo:"Every 1 GH mines 1 DARK token per 24 hours. Each cycle lasts 24 hours. When the tank is full you will be notified — claim it and restart the miner. More GH = more DARK.",
+    startBtn:"⚡ Start Miner", claimBtn:"💰 Claim", statusOn:"● Mining active", statusOff:"● Miner is off", statusClaim:"● Claim to restart", statusFull:"● Tank full",
+    quickTitle:"Quick access", quickSub:"5 features",
+    tLeader:"Leaderboard", dLeader:"Top referrers", tActivity:"Activity", dActivity:"Your history", tNetwork:"Network", dNetwork:"Live stats", tAch:"Achievements", dAch:"Badges & goals", tGuide:"Guide", dGuide:"How it works",
+    checkTitle:"Your checklist", ck1:"Register wallet", ck2:"Start miner", ck3:"Invite a friend", ck4:"Claim daily reward", ckGo1:"Go",
+    balance:"AVAILABLE BALANCE", walletTitle:"Wallet address", walletLocked:"Wallet registered",
+    walletLockedNote:"This address is permanent and cannot be changed. All withdrawals are sent here.",
+    walletWarn:"⚠️ Enter your wallet address very carefully. Once registered it CANNOT be changed, and every withdrawal will be sent only to this address.",
+    walletPh:"Paste your wallet address", walletCheck:"I confirm this address is correct and I understand it cannot be changed.",
+    saveWallet:"Register wallet permanently", walletConfirm:"Register this wallet address permanently? It cannot be changed later.",
+    withdrawTitle:"Withdraw DARK", needWalletWd:"Register a wallet first to withdraw.", maxBtn:"MAX", sendTo:"Will be sent to:",
+    minHint:"Minimum withdrawal", withdrawBtn:"Request Withdrawal", historyTitle:"Withdrawal history", noHistory:"No withdrawals yet",
+    linkTitle:"Your invite link", copyBtn:"Copy", shareBtn:"Share", invited:"Invited", credited:"Verified", earned:"Earned DARK",
+    milestoneTitle:"Next milestone", msTxt:"{n} verified friends", msDone:"All milestones reached 🎉",
+    rulesTitle:"How referrals work", rule1:"Your friend must open the bot through your link.", rule2:"Join all required channels.",
+    rule3:"Solve the math puzzle.", rule4:"Enter the mini app and start the miner.",
+    rule5:"You receive {dark} DARK + {gh} GH for every verified friend.",
+    friendsTitle:"Your friends", noFriends:"No friends yet — share your link!",
+    dailyTitle:"Daily check-in", dailySub:"7-day cycle", dailyBtn:"🎁 Claim today's reward", claimedToday:"✓ Claimed today — come back tomorrow", day:"Day",
+    taskWalletTitle:"Special task", wtTitle:"Register your wallet", wtDesc:"Register your wallet and claim a bonus of {gh} GH for your miner.", wtGo:"Go to Account", wtClaim:"Claim {gh} GH", wtDone:"Completed",
+    channelTasksTitle:"Channel tasks", joinBtn:"Join", checkBtn:"Check", doneTag:"Completed", noTasks:"No channel tasks right now",
+    stPending:"Pending", stDone:"Paid", stRejected:"Rejected",
+    sheetLeader:"🏆 Leaderboard", sheetActivity:"📜 Activity", sheetNetwork:"🌐 Network", sheetAch:"🎖 Achievements", sheetGuide:"📖 Guide",
+    lbRef:"Top referrers", lbGh:"Top hash power", noData:"No data yet",
+    netUsers:"Users", netVerified:"Verified", netMiners:"Active miners", netGh:"Total GH", netBal:"Total balance", netPaid:"Total paid",
+    a_wallet:"Wallet registered", a_miner:"First miner start", a_ref1:"First verified friend", a_ref10:"10 verified friends", a_gh10:"10 GH hash power", a_bal1k:"1,000 DARK balance", a_daily:"3-day streak",
+    g1:"Register your wallet address once (it is permanent and must be unique).", g2:"Start the miner. Each GH produces 1 DARK every 24 hours.", g3:"Claim your tank before the 24h cycle ends. When it's full you get a notification.", g4:"Invite friends with your link. Verified friends give you DARK + GH.", g5:"Check in daily for up to 50 DARK per day (7-day cycle).", g6:"Withdraw any amount above the minimum. It is sent to your registered wallet.",
+    k_miner_start:"Miner started", k_claim:"Tank claimed", k_daily:"Daily reward", k_referral:"Referral bonus", k_withdraw:"Withdrawal request", k_wallet:"Wallet registered", k_task:"Task reward",
+    needWalletTitle:"Wallet required", needWalletText:"Before you can start mining, register your wallet address in the Account tab. It can only be registered once.", needWalletBtn:"Go to Account", cancel:"Cancel",
+    started:"⛏ Miner started!", claimed:"💰 {v} DARK claimed!", saved:"✅ Wallet registered permanently", wdOk:"✅ Withdrawal #{id} submitted", wtOk:"🎉 +{gh} GH added to your miner!",
+    copied:"✅ Link copied!", taskOk:"🎉 +{v} DARK received!", dailyOk:"🎁 Daily reward +{v} DARK!", shareText:"💎 Join DARK Token and mine with me!",
+    gateTitle:"Access locked", gateText:"Please finish verification inside the bot first (join channels + solve puzzle).",
+    gateReg:"Open the bot and press /start first.", gateBtn:"🤖 Open Bot", banned:"Your account has been banned.",
+    maint:"The app is under maintenance. Please try again later.", noTg:"Please open this app from Telegram.",
+    err_unauthorized:"Session invalid. Open from Telegram.", err_unregistered:"Please press /start in the bot first.", err_banned:"Your account is banned.",
+    err_maintenance:"Maintenance mode. Try later.", err_verify:"Please finish verification in the bot.", err_no_wallet:"Register your wallet first.",
+    err_wallet_required:"Register your wallet first (Account tab).", err_wallet_locked:"Wallet is already registered and cannot be changed.",
+    err_wallet_taken:"This wallet is already registered by another user.", err_invalid_wallet:"Invalid wallet address.",
+    err_min_withdraw:"Minimum withdrawal is {min} DARK.", err_insufficient:"Insufficient balance.",
+    err_claim_first:"Claim your tank before starting again.", err_already_on:"Miner is already running.", err_nothing_to_claim:"Tank is empty.",
+    err_not_member:"You have not joined the channel yet.", err_already_done:"Already completed.", err_daily_claimed:"Already claimed today.",
+    err_task_not_found:"Task not found.", err_bad_amount:"Enter a valid amount.", err_server:"Server error, try again.", err_network:"Network error.", err_bad_request:"Bad request."
+  },
+  fa: {
+    boxTitle:"باکس‌های شانسی", boxSubtitle:"باکس باز کن و GH ببر", boxFree:"باکس رایگان", boxSilver:"باکس نقره‌ای", boxGold:"باکس طلایی",
+    boxFreeDesc:"هر ۲۴ ساعت رایگان", boxPaidDesc:"با توکن دارک باز کنید", boxChance:"احتمال برد: {p}%", boxOpen:"باز کردن", boxCost:"باز کردن · {c} دارک",
+    boxNext:"باکس بعدی: {t}", boxReady:"آماده باز شدن!", boxDrops:"📊 جدول جوایز", boxDropsTitle:"جدول جوایز — {name}", boxEmpty:"پوچ",
+    boxPrize:"🎉 تبریک! {v} GH بردید!", boxNothing:"😢 باکس پوچ بود — دفعه بعد شانس بیشتری دارید!", boxClose:"ادامه", boxConfirm:"باکس {name} با {c} دارک باز شود؟",
+    err_box_cooldown:"باکس رایگان هنوز آماده نیست.", k_box:"باکس شانسی",
+    giftTitle:"کد هدیه", giftDesc:"کد هدیه دارید؟ آن را وارد کنید تا پاداشش را دریافت کنید. هر کد برای هر کاربر فقط یک‌بار قابل استفاده است و وقتی ظرفیتش پر شود باطل می‌شود.", giftPh:"کد هدیه را وارد کنید", giftBtn:"دریافت", giftOk:"🎁 کد هدیه ثبت شد! +{amount} {type}",
+    taskRefTitle:"اهداف زیرمجموعه‌گیری", msTitle:"{n} زیرمجموعه تأییدشده", msLocked:"{c} از {n} زیرمجموعه", msClaim:"دریافت {gh} GH",
+    err_gift_invalid:"کد هدیه نامعتبر است.", err_gift_expired:"این کد هدیه منقضی شده (ظرفیت پر شده یا غیرفعال است).", err_gift_used:"شما قبلاً از این کد هدیه استفاده کرده‌اید.",
+    err_milestone_locked:"هنوز به این هدف نرسیده‌اید.", err_check_failed:"در حال حاضر امکان بررسی عضویت در کانال نیست. کمی بعد دوباره امتحان کنید.",
+    k_gift:"کد هدیه", k_milestone:"هدف زیرمجموعه",
+    brand:"دارک توکن", brandSub:"ماین · دعوت · کسب درآمد",
+    tabHome:"خانه", tabAccount:"حساب کاربری", tabReferral:"زیرمجموعه", tabTasks:"تسک‌ها",
+    walletAlertTitle:"برای روشن کردن ماینر، ابتدا ولت خود را ثبت کنید!", walletAlertBtn:"ثبت ولت",
+    stBalance:"موجودی", stGh:"قدرت ماینر (GH)", stInvited:"زیرمجموعه", stStreak:"روز حضور",
+    minerTitle:"ماینر کریپتو", tankLabel:"داخل مخزن", progress:"پیشرفت چرخه", perHour:"دارک در ساعت", timeLeft:"زمان باقی‌مانده", endsAt:"پایان چرخه",
+    minerInfo:"هر 1 GH در 24 ساعت 1 توکن دارک ماین می‌کند. هر چرخه 24 ساعت است. وقتی مخزن پر شود به شما اطلاع داده می‌شود — آن را خالی کنید و ماینر را دوباره روشن کنید. هرچه GH بیشتر، دارک بیشتر.",
+    startBtn:"⚡ روشن کردن ماینر", claimBtn:"💰 برداشت از مخزن", statusOn:"● ماینر فعال است", statusOff:"● ماینر خاموش است", statusClaim:"● برای روشن شدن، مخزن را خالی کنید", statusFull:"● مخزن پر است",
+    quickTitle:"دسترسی سریع", quickSub:"۵ قابلیت",
+    tLeader:"جدول برترین‌ها", dLeader:"برترین دعوت‌کنندگان", tActivity:"فعالیت‌ها", dActivity:"تاریخچه شما", tNetwork:"وضعیت شبکه", dNetwork:"آمار زنده", tAch:"دستاوردها", dAch:"مدال و هدف", tGuide:"راهنما", dGuide:"نحوه کار",
+    checkTitle:"چک‌لیست شما", ck1:"ثبت ولت", ck2:"روشن کردن ماینر", ck3:"دعوت یک دوست", ck4:"دریافت پاداش روزانه", ckGo1:"رفتن",
+    balance:"موجودی قابل برداشت", walletTitle:"آدرس کیف پول", walletLocked:"ولت ثبت شده است",
+    walletLockedNote:"این آدرس دائمی است و قابل تغییر نیست. تمام برداشت‌ها به همین آدرس واریز می‌شود.",
+    walletWarn:"⚠️ آدرس کیف پول را با دقت وارد کنید. پس از ثبت، امکان تغییر آن وجود ندارد و هر برداشت فقط به همین آدرس واریز می‌شود.",
+    walletPh:"آدرس کیف پول خود را وارد کنید", walletCheck:"تأیید می‌کنم آدرس درست است و می‌دانم که بعداً قابل تغییر نیست.",
+    saveWallet:"ثبت دائمی ولت", walletConfirm:"این آدرس ولت به‌صورت دائمی ثبت شود؟ بعداً قابل تغییر نخواهد بود.",
+    withdrawTitle:"برداشت توکن دارک", needWalletWd:"برای برداشت ابتدا ولت خود را ثبت کنید.", maxBtn:"همه", sendTo:"واریز به:",
+    minHint:"حداقل برداشت", withdrawBtn:"ثبت درخواست برداشت", historyTitle:"تاریخچه برداشت‌ها", noHistory:"هنوز برداشتی ثبت نشده است",
+    linkTitle:"لینک دعوت اختصاصی شما", copyBtn:"کپی", shareBtn:"اشتراک‌گذاری", invited:"دعوت شده", credited:"تأیید شده", earned:"درآمد از زیرمجموعه",
+    milestoneTitle:"هدف بعدی", msTxt:"{n} زیرمجموعه تأییدشده", msDone:"همه اهداف رسیده شد 🎉",
+    rulesTitle:"قوانین زیرمجموعه‌گیری", rule1:"دوست شما باید از طریق لینک شما وارد ربات شود.", rule2:"در همه کانال‌های جوین اجباری عضو شود.",
+    rule3:"کپچای ریاضی را حل کند.", rule4:"وارد مینی اپ شود و ماینر را روشن کند.",
+    rule5:"به ازای هر زیرمجموعه تأییدشده: {dark} توکن دارک + {gh} GH دریافت می‌کنید.",
+    friendsTitle:"لیست زیرمجموعه‌ها", noFriends:"هنوز زیرمجموعه‌ای ندارید — لینک خود را بفرستید!",
+    dailyTitle:"پاداش حضور روزانه", dailySub:"چرخه ۷ روزه", dailyBtn:"🎁 دریافت پاداش امروز", claimedToday:"✓ امروز دریافت شد — فردا دوباره بیایید", day:"روز",
+    taskWalletTitle:"تسک ویژه", wtTitle:"ثبت ولت", wtDesc:"ولت خود را ثبت کنید و {gh} GH پاداش برای ماینرتان دریافت کنید.", wtGo:"رفتن به حساب کاربری", wtClaim:"دریافت {gh} GH", wtDone:"انجام شد",
+    channelTasksTitle:"تسک‌های عضویت در کانال", joinBtn:"عضویت", checkBtn:"بررسی", doneTag:"انجام شد", noTasks:"فعلاً تسک کانالی وجود ندارد",
+    stPending:"در انتظار", stDone:"واریز شده", stRejected:"رد شده",
+    sheetLeader:"🏆 جدول برترین‌ها", sheetActivity:"📜 فعالیت‌ها", sheetNetwork:"🌐 وضعیت شبکه", sheetAch:"🎖 دستاوردها", sheetGuide:"📖 راهنما",
+    lbRef:"برترین دعوت‌کنندگان", lbGh:"بیشترین قدرت ماینر", noData:"هنوز داده‌ای نیست",
+    netUsers:"کاربران", netVerified:"تأیید شده", netMiners:"ماینر فعال", netGh:"مجموع GH", netBal:"مجموع موجودی", netPaid:"مجموع پرداختی",
+    a_wallet:"ثبت ولت", a_miner:"اولین روشن کردن ماینر", a_ref1:"اولین زیرمجموعه تأییدشده", a_ref10:"۱۰ زیرمجموعه تأییدشده", a_gh10:"۱۰ GH قدرت ماینر", a_bal1k:"موجودی ۱,۰۰۰ دارک", a_daily:"۳ روز حضور پشت‌سر‌هم",
+    g1:"ولت خود را یک‌بار ثبت کنید (دائمی است و تکراری نمی‌تواند باشد).", g2:"ماینر را روشن کنید. هر GH در 24 ساعت 1 دارک تولید می‌کند.", g3:"قبل از پایان چرخه 24 ساعته مخزن را خالی کنید. وقتی پر شود اطلاع داده می‌شود.", g4:"با لینک خود دوستان را دعوت کنید. زیرمجموعه‌های تأییدشده دارک + GH می‌دهند.", g5:"هر روز حضور خود را ثبت کنید؛ تا 50 دارک در روز (چرخه 7 روزه).", g6:"هر مقدار بالاتر از حداقل را برداشت کنید؛ به ولت ثبت‌شده شما واریز می‌شود.",
+    k_miner_start:"روشن شدن ماینر", k_claim:"برداشت از مخزن", k_daily:"پاداش روزانه", k_referral:"پاداش زیرمجموعه", k_withdraw:"درخواست برداشت", k_wallet:"ثبت ولت", k_task:"پاداش تسک",
+    needWalletTitle:"ثبت ولت لازم است", needWalletText:"برای روشن کردن ماینر ابتدا آدرس کیف پول خود را در بخش حساب کاربری ثبت کنید. ثبت ولت فقط یک‌بار امکان‌پذیر است.", needWalletBtn:"رفتن به حساب کاربری", cancel:"بستن",
+    started:"⛏ ماینر روشن شد!", claimed:"💰 {v} دارک برداشت شد!", saved:"✅ ولت به‌صورت دائمی ثبت شد", wdOk:"✅ درخواست برداشت #{id} ثبت شد", wtOk:"🎉 +{gh} GH به ماینر شما اضافه شد!",
+    copied:"✅ لینک کپی شد!", taskOk:"🎉 +{v} توکن دارک دریافت شد!", dailyOk:"🎁 پاداش روزانه +{v} دارک!", shareText:"💎 به دارک توکن بپیوندید و با من ماینر کنید!",
+    gateTitle:"دسترسی قفل است", gateText:"ابتدا داخل ربات تأیید هویت را کامل کنید (عضویت در کانال‌ها + حل معما).",
+    gateReg:"ابتدا داخل ربات دستور /start را بزنید.", gateBtn:"🤖 ورود به ربات", banned:"حساب شما مسدود شده است.",
+    maint:"برنامه در حال به‌روزرسانی است. کمی بعد تلاش کنید.", noTg:"لطفاً این برنامه را از داخل تلگرام باز کنید.",
+    err_unauthorized:"نشست نامعتبر است. از داخل تلگرام باز کنید.", err_unregistered:"ابتدا داخل ربات /start را بزنید.", err_banned:"حساب شما مسدود است.",
+    err_maintenance:"ربات در حال تعمیر است.", err_verify:"ابتدا تأیید هویت را داخل ربات کامل کنید.", err_no_wallet:"ابتدا ولت خود را ثبت کنید.",
+    err_wallet_required:"ابتدا ولت خود را در بخش حساب کاربری ثبت کنید.", err_wallet_locked:"ولت قبلاً ثبت شده و قابل تغییر نیست.",
+    err_wallet_taken:"این ولت قبلاً توسط کاربر دیگری ثبت شده است.", err_invalid_wallet:"آدرس کیف پول نامعتبر است.",
+    err_min_withdraw:"حداقل برداشت {min} توکن دارک است.", err_insufficient:"موجودی کافی نیست.",
+    err_claim_first:"ابتدا مخزن را خالی کنید.", err_already_on:"ماینر در حال کار است.", err_nothing_to_claim:"مخزن خالی است.",
+    err_not_member:"هنوز در کانال عضو نشده‌اید.", err_already_done:"این مورد قبلاً انجام شده است.", err_daily_claimed:"پاداش امروز قبلاً دریافت شده است.",
+    err_task_not_found:"تسک پیدا نشد.", err_bad_amount:"مقدار وارد شده معتبر نیست.", err_server:"خطای سرور، دوباره تلاش کنید.", err_network:"خطای شبکه.", err_bad_request:"درخواست نامعتبر."
+  }
+};
+
+let L = 'en';
+let ME = null;
+let SKEW = 0;
+let RELOADING = false;
+let GATE_ERR = null;
+let TASKS = [];
+const C = 2 * Math.PI * 110;
+const MILESTONES = [1, 5, 10, 25, 50, 100];
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const T = (k, vars) => {
+  let s = (I18N[L] && I18N[L][k]) || I18N.en[k] || k;
+  if (vars) for (const x in vars) s = s.split('{' + x + '}').join(String(vars[x]));
+  return s;
+};
+const fmt = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 4 });
+const nowS = () => Date.now() / 1000 + SKEW;
+const hms = s => {
+  s = Math.max(0, Math.floor(s));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return hh + ':' + mm + ':' + ss;
+};
+const dateLoc = ts => new Date(ts * 1000).toLocaleString(L === 'fa' ? 'fa-IR' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
+const shortAddr = a => a && a.length > 16 ? a.slice(0, 8) + '…' + a.slice(-6) : (a || '');
+
+function applyI18n() {
+  document.documentElement.lang = L;
+  document.documentElement.dir = L === 'fa' ? 'rtl' : 'ltr';
+  $$('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
+  $$('[data-ph]').forEach(el => { el.placeholder = T(el.dataset.ph); });
+  $('#langBtn').textContent = L === 'fa' ? 'EN' : 'FA';
+}
+
+function errMsg(j) {
+  const code = j && j.error ? j.error : 'server';
+  if (code === 'min_withdraw') return T('err_min_withdraw', { min: fmt(j.min) });
+  return I18N[L]['err_' + code] ? T('err_' + code) : T('err_server');
+}
+
+function toast(msg, type) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type || '');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { t.className = 'toast'; }, 2800);
+}
+
+function burst() {
+  const colors = ['#00f5a0', '#00d9f5', '#8b5cf6', '#ffd166', '#ff3ea5'];
+  for (let i = 0; i < 18; i++) {
+    const d = h('div', 'burst');
+    const a = Math.random() * Math.PI * 2, r = 80 + Math.random() * 120;
+    d.style.left = '50%'; d.style.top = '42%';
+    d.style.background = colors[i % colors.length];
+    d.style.setProperty('--x', Math.cos(a) * r + 'px');
+    d.style.setProperty('--y', Math.sin(a) * r + 'px');
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 950);
+  }
+}
+
+function confirmBox(msg) {
+  return new Promise(resolve => {
+    if (tg && tg.showConfirm) {
+      try { tg.showConfirm(msg, ok => resolve(!!ok)); return; } catch (e) {}
     }
+    resolve(window.confirm(msg));
+  });
+}
 
-    load();
-  </script>
+async function api(path, body) {
+  const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Init-Data': tg ? tg.initData : '', 'Content-Type': 'application/json' } };
+  if (body !== undefined) opt.body = JSON.stringify(body);
+  try {
+    const r = await fetch(path, opt);
+    return await r.json();
+  } catch (e) {
+    return { ok: false, error: 'network' };
+  }
+}
+
+function openBot() {
+  const link = 'https://t.me/' + (window._botUser || '');
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
+}
+
+function handleGate(j) {
+  ME = null;
+  GATE_ERR = j;
+  if (j.lang) L = j.lang;
+  applyI18n();
+  window._botUser = j.bot_username || window._botUser || '';
+  const e = j.error;
+  let emoji = '🔐', text = T('gateText');
+  if (e === 'unregistered') { emoji = '🤖'; text = T('gateReg'); }
+  else if (e === 'banned') { emoji = '🚫'; text = T('banned'); }
+  else if (e === 'maintenance') { emoji = '🛠'; text = T('maint'); }
+  else if (e === 'unauthorized') { emoji = '📱'; text = T('noTg'); }
+  $('#gateEmoji').textContent = emoji;
+  $('#gateTitle').textContent = T('gateTitle');
+  $('#gateText').textContent = text;
+  const showBtn = (e === 'verify' || e === 'unregistered') && window._botUser;
+  $('#gateBtn').style.display = showBtn ? 'block' : 'none';
+  $('#gateBtn').textContent = T('gateBtn');
+  $('#gate').classList.add('show');
+}
+
+async function load() {
+  const j = await api('/api/me');
+  if (!j.ok) { handleGate(j); return; }
+  ME = j;
+  window._botUser = j.bot_username || window._botUser;
+  SKEW = j.miner.server_now - Date.now() / 1000;
+  L = j.user.lang || 'en';
+  applyI18n();
+  $('#gate').classList.remove('show');
+  renderAll();
+}
+
+function show(tab) {
+  closeSheet();
+  $$('.page').forEach(p => p.classList.toggle('active', p.id === 'p-' + tab));
+  $$('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'account') loadWd();
+  if (tab === 'referral') loadRefs();
+  if (tab === 'tasks') { renderDaily(); loadTasks(); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+}
+
+async function toggleLang() {
+  const nl = L === 'fa' ? 'en' : 'fa';
+  L = nl;
+  applyI18n();
+  if (ME) { renderAll(); } else if (GATE_ERR) { handleGate(GATE_ERR); }
+  const r = await api('/api/lang', { lang: nl });
+  if (ME && r.ok) ME.user.lang = nl;
+}
+
+function renderAll() {
+  if (!ME) return;
+  renderHome();
+  renderAccount();
+  renderReferral();
+  renderDaily();
+  renderBoxes();
+  tick();
+}
+
+function renderHome() {
+  const u = ME.user, m = ME.miner, r = ME.referral;
+  $('#balTop').textContent = fmt(u.balance);
+  $('#stBal').textContent = fmt(u.balance);
+  $('#stGh').textContent = u.gh;
+  $('#stInv').textContent = r.invited;
+  $('#stStreak').textContent = ME.daily.streak;
+  $('#walletAlert').style.display = u.wallet ? 'none' : 'flex';
+  const hasWallet = !!u.wallet;
+  const checks = [hasWallet, m.on || m.cycle_start > 0, r.invited > 0, ME.daily.claimed_today || ME.daily.streak > 0];
+  checks.forEach((ok, i) => {
+    const row = $('#ck' + (i + 1));
+    row.classList.toggle('done', ok);
+    row.firstChild.textContent = ok ? '✓' : String(i + 1);
+  });
+  $('#rateHour').textContent = (m.gh / 24).toFixed(3);
+  $('#minerCard').classList.toggle('on', m.on);
+  $('#startBtn').textContent = T('startBtn');
+  $('#startBtn').style.display = m.can_start ? 'block' : 'none';
+  $('#claimBtn').textContent = T('claimBtn');
+  const minH = $('#minHint'); if (minH) minH.textContent = fmt(ME.withdraw.min);
+}
+
+function renderAccount() {
+  if (!ME) return;
+  const u = ME.user;
+  $('#balBig').textContent = fmt(u.balance);
+  $('#ghBig').textContent = u.gh;
+  $('#accInv').textContent = ME.referral.invited;
+  $('#minHint').textContent = fmt(ME.withdraw.min);
+  $('#wdAmount').placeholder = fmt(ME.withdraw.min);
+  const has = !!u.wallet;
+  $('#walletLocked').style.display = has ? 'block' : 'none';
+  $('#walletForm').style.display = has ? 'none' : 'block';
+  $('#walletShow').textContent = u.wallet || '';
+  $('#wdLocked').style.display = has ? 'none' : 'block';
+  $('#wdBtn').disabled = !has;
+  $('#sendTo').innerHTML = '';
+  if (has) {
+    $('#sendTo').appendChild(document.createTextNode(T('sendTo') + ' '));
+    const b = h('b', '', shortAddr(u.wallet)); b.title = u.wallet;
+    $('#sendTo').appendChild(b);
+  }
+}
+
+function walletInput() {
+  const v = $('#walletIn').value.trim();
+  $('#walletSave').disabled = !($('#walletChk').checked && v.length >= 8);
+}
+
+async function saveWallet() {
+  const a = $('#walletIn').value.trim();
+  if (!$('#walletChk').checked) return;
+  const ok = await confirmBox(T('walletConfirm'));
+  if (!ok) return;
+  $('#walletSave').disabled = true;
+  const j = await api('/api/wallet', { address: a });
+  if (j.ok) {
+    toast(T('saved'), 'ok');
+    burst();
+    await load();
+  } else {
+    toast(errMsg(j), 'err');
+    walletInput();
+  }
+}
+
+function setMax() {
+  if (ME) $('#wdAmount').value = Math.floor(ME.user.balance * 10000) / 10000;
+}
+
+async function withdraw() {
+  if (!ME || !ME.user.wallet) { toast(T('err_no_wallet'), 'err'); return; }
+  const amt = parseFloat($('#wdAmount').value);
+  const ok = await confirmBox(L === 'fa' ? `برداشت ${fmt(amt)} دارک به ولت ثبت‌شده؟` : `Withdraw ${fmt(amt)} DARK to your registered wallet?`);
+  if (!ok) return;
+  const j = await api('/api/withdraw', { amount: amt });
+  if (j.ok) {
+    ME.user.balance = j.balance;
+    $('#wdAmount').value = '';
+    toast(T('wdOk', { id: j.id }), 'ok');
+    burst();
+    renderAll();
+    loadWd();
+  } else toast(errMsg(j), 'err');
+}
+
+async function loadWd() {
+  const j = await api('/api/withdrawals');
+  const box = $('#wdList');
+  box.innerHTML = '';
+  if (!j.ok) { toast(errMsg(j), 'err'); return; }
+  if (!j.items.length) { box.appendChild(h('div', 'empty', T('noHistory'))); return; }
+  j.items.forEach(it => {
+    const row = h('div', 'wd-item');
+    const left = h('div');
+    left.appendChild(h('b', '', fmt(it.amount) + ' DARK'));
+    left.appendChild(h('div', 'muted', dateLoc(it.created_at)));
+    const cls = it.status === 'done' ? 'ok' : (it.status === 'rejected' ? 'no' : 'wait');
+    const label = it.status === 'done' ? T('stDone') : (it.status === 'rejected' ? T('stRejected') : T('stPending'));
+    row.appendChild(left);
+    row.appendChild(h('span', 'tag ' + cls, label));
+    box.appendChild(row);
+  });
+}
+
+function renderReferral() {
+  if (!ME) return;
+  const r = ME.referral;
+  $('#refLink').textContent = r.link;
+  $('#refInv').textContent = r.invited;
+  $('#refCred').textContent = r.credited;
+  $('#refEarn').textContent = fmt(r.earned);
+  $('#rule5').textContent = T('rule5', { dark: fmt(r.ref_dark), gh: r.ref_gh });
+  const next = MILESTONES.find(x => x > r.credited);
+  if (next) {
+    const prev = MILESTONES[MILESTONES.indexOf(next) - 1] || 0;
+    $('#msText').textContent = T('msTxt', { n: next }) + ' — ' + r.credited + '/' + next;
+    $('#msBar').style.width = Math.min(100, ((r.credited - prev) / (next - prev)) * 100) + '%';
+  } else {
+    $('#msText').textContent = T('msDone');
+    $('#msBar').style.width = '100%';
+  }
+}
+
+async function loadRefs() {
+  const j = await api('/api/referrals');
+  const box = $('#refList');
+  box.innerHTML = '';
+  if (!j.ok) { toast(errMsg(j), 'err'); return; }
+  if (!j.items.length) { box.appendChild(h('div', 'empty', T('noFriends'))); return; }
+  j.items.forEach(it => {
+    const row = h('div', 'row');
+    const left = h('div');
+    left.style.minWidth = '0';
+    left.appendChild(h('div', 'ttl', it.name + (it.username ? '  @' + it.username : '')));
+    left.appendChild(h('div', 'meta', dateLoc(it.created_at)));
+    row.appendChild(left);
+    row.appendChild(h('span', 'tag ' + (it.credited ? 'ok' : 'wait'), it.credited ? T('credited') : T('stPending')));
+    box.appendChild(row);
+  });
+}
+
+function copyRef() {
+  const link = ME.referral.link;
+  const done = () => toast(T('copied'), 'ok');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(done).catch(() => { window.prompt('Copy:', link); });
+  } else { window.prompt('Copy:', link); }
+}
+
+function shareRef() {
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(ME.referral.link) + '&text=' + encodeURIComponent(T('shareText'));
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+}
+
+/* ---------- miner ---------- */
+function liveTank() {
+  if (!ME) return 0;
+  const m = ME.miner;
+  let t = m.tank;
+  if (m.on) {
+    const now = Math.min(nowS(), m.cycle_end);
+    t += (m.gh / 86400) * Math.max(0, now - m.server_now);
+  }
+  return t;
+}
+
+function tick() {
+  if (!ME) return;
+  const m = ME.miner;
+  const t = liveTank();
+  $('#tankVal').textContent = t.toFixed(4);
+  $('#balTop').textContent = fmt(ME.user.balance);
+  const hasClaim = t > 0.0000001;
+  $('#claimBtn').style.display = hasClaim ? 'block' : 'none';
+  $('#claimBtn').textContent = T('claimBtn') + ' · ' + t.toFixed(4) + ' DARK';
+  $('#startBtn').style.display = m.can_start ? 'block' : 'none';
+  let statusKey = m.on ? 'statusOn' : (hasClaim ? 'statusClaim' : 'statusOff');
+  if (!m.on && hasClaim && t >= m.gh * 0.999) statusKey = 'statusFull';
+  $('#statusTag').textContent = T(statusKey);
+  $('#statusTag').className = 'tag ' + (m.on ? 'ok' : (hasClaim ? 'wait' : 'no'));
+  $('#minerStatus').textContent = m.on ? (L === 'fa' ? 'ماینر در حال تولید دارک است' : 'Generating DARK tokens') : (hasClaim ? (L === 'fa' ? 'مخزن آماده برداشت است' : 'Tank ready to claim') : (L === 'fa' ? 'ماینر خاموش است — ولت و روشن‌سازی' : 'Miner is idle'));
+  $('#rateHour').textContent = (m.gh / 24).toFixed(3);
+  if (m.on && m.cycle_end) {
+    const left = m.cycle_end - nowS();
+    const pct = Math.min(100, Math.max(0, ((nowS() - m.cycle_start) / 86400) * 100));
+    $('#timeLeft').textContent = hms(left);
+    $('#endsAt').textContent = new Date(m.cycle_end * 1000).toLocaleTimeString(L === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+    $('#cyclePct').textContent = pct.toFixed(1) + '%';
+    $('#cycleBar').style.width = pct + '%';
+    $('#ringFg').setAttribute('stroke-dashoffset', (C * (1 - pct / 100)).toFixed(2));
+    if (left <= 0 && !RELOADING) { RELOADING = true; load().finally(() => { RELOADING = false; }); }
+  } else {
+    $('#timeLeft').textContent = '--:--:--';
+    $('#endsAt').textContent = '--:--';
+    $('#cyclePct').textContent = '0%';
+    $('#cycleBar').style.width = '0%';
+    $('#ringFg').setAttribute('stroke-dashoffset', C.toFixed(2));
+  }
+  // ring shows tank fill when idle
+  if (!m.on && hasClaim) {
+    const fill = Math.min(1, t / Math.max(m.gh, 1));
+    $('#ringFg').setAttribute('stroke-dashoffset', (C * (1 - fill)).toFixed(2));
+  }
+  renderHome();
+  updateBoxes();
+}
+
+function needWallet() {
+  openSheetHtml(T('needWalletTitle'), body => {
+    body.appendChild(h('p', 'muted', T('needWalletText')));
+    const b = h('button', 'btn-neon', T('needWalletBtn'));
+    b.style.marginTop = '12px';
+    b.onclick = () => { closeSheet(); show('account'); };
+    body.appendChild(b);
+  });
+}
+
+async function minerStart() {
+  if (ME && !ME.user.wallet) { needWallet(); return; }
+  const j = await api('/api/miner/start', {});
+  if (j.ok) { toast(T('started'), 'ok'); burst(); }
+  else if (j.error === 'wallet_required') { needWallet(); }
+  else toast(errMsg(j), 'err');
+  await load();
+}
+
+async function minerClaim() {
+  const j = await api('/api/miner/claim', {});
+  if (j.ok) { toast(T('claimed', { v: fmt(j.claimed) }), 'ok'); burst(); } else toast(errMsg(j), 'err');
+  await load();
+}
+
+/* ---------- daily & tasks ---------- */
+function renderDaily() {
+  if (!ME) return;
+  const d = ME.daily;
+  const box = $('#days');
+  box.innerHTML = '';
+  for (let i = 1; i <= 7; i++) {
+    const done = i <= d.streak;
+    const today = !d.claimed_today && i === d.streak + 1;
+    const el = h('div', 'day' + (done ? ' done' : '') + (today ? ' today' : ''));
+    el.appendChild(document.createTextNode(T('day') + ' ' + i));
+    el.appendChild(h('b', '', String(d.rewards[i - 1])));
+    box.appendChild(el);
+  }
+  const b = $('#dailyBtn');
+  b.disabled = d.claimed_today;
+  b.textContent = d.claimed_today ? T('claimedToday') : T('dailyBtn');
+}
+
+async function claimDaily() {
+  const j = await api('/api/daily/claim', {});
+  if (j.ok) {
+    ME.user.balance = j.balance;
+    ME.daily = j.daily;
+    toast(T('dailyOk', { v: j.reward }), 'ok');
+    burst();
+    renderAll();
+  } else toast(errMsg(j), 'err');
+}
+
+async function loadTasks() {
+  const j = await api('/api/tasks');
+  if (!j.ok) { toast(errMsg(j), 'err'); return; }
+  TASKS = j.tasks;
+  renderWalletTask(j.tasks.find(t => t.kind === 'wallet'));
+  renderMilestones(j.tasks.filter(t => t.kind === 'referral'));
+  const box = $('#taskList');
+  box.innerHTML = '';
+  const chans = j.tasks.filter(t => t.kind === 'channel');
+  if (!chans.length) { box.appendChild(h('div', 'empty', T('noTasks'))); return; }
+  chans.forEach(t => {
+    const row = h('div', 'row');
+    const left = h('div');
+    left.style.minWidth = '0';
+    left.appendChild(h('div', 'ttl', t.title));
+    const rew = h('div', 'meta');
+    rew.appendChild(h('span', 'reward', '+' + fmt(t.reward) + ' DARK'));
+    left.appendChild(rew);
+    row.appendChild(left);
+    const right = h('div');
+    right.style.display = 'flex'; right.style.gap = '6px'; right.style.flexShrink = '0';
+    if (t.done) {
+      right.appendChild(h('span', 'tag ok', '✓ ' + T('doneTag')));
+    } else {
+      if (t.link) {
+        const a = h('a', 'btn-ghost', T('joinBtn'));
+        a.href = t.link; a.target = '_blank';
+        a.onclick = (e) => { if (tg && tg.openTelegramLink) { e.preventDefault(); tg.openTelegramLink(t.link); } };
+        right.appendChild(a);
+      }
+      const c = h('button', 'btn-sm', T('checkBtn'));
+      c.onclick = () => checkTask(t.id, c);
+      right.appendChild(c);
+    }
+    row.appendChild(right);
+    box.appendChild(row);
+  });
+}
+
+function renderWalletTask(t) {
+  const box = $('#wtaskBox');
+  box.innerHTML = '';
+  if (!t) return;
+  const card = h('div', 'glass wtask');
+  card.appendChild(h('div', 'wi', '👛'));
+  const mid = h('div');
+  mid.style.flex = '1';
+  mid.appendChild(h('div', 'wt', T('wtTitle')));
+  mid.appendChild(h('div', 'muted', T('wtDesc', { gh: t.reward })));
+  card.appendChild(mid);
+  if (t.done) {
+    card.appendChild(h('span', 'tag ok', '✓ ' + T('wtDone')));
+  } else if (!t.can_claim) {
+    const b = h('button', 'btn-sm', T('wtGo'));
+    b.onclick = () => show('account');
+    card.appendChild(b);
+  } else {
+    const b = h('button', 'btn-sm', T('wtClaim', { gh: t.reward }));
+    b.onclick = () => claimWalletTask(b);
+    card.appendChild(b);
+  }
+  box.appendChild(card);
+}
+
+async function claimWalletTask(btn) {
+  btn.disabled = true;
+  const j = await api('/api/tasks/wallet/claim', {});
+  if (j.ok) {
+    toast(T('wtOk', { gh: j.gh }), 'ok');
+    burst();
+    await load();
+    loadTasks();
+  } else {
+    toast(errMsg(j), 'err');
+    btn.disabled = false;
+  }
+}
+
+async function checkTask(id, btn) {
+  btn.disabled = true;
+  const j = await api('/api/tasks/check', { task_id: id });
+  if (j.ok) {
+    ME.user.balance = j.balance;
+    toast(T('taskOk', { v: fmt(j.reward) }), 'ok');
+    burst();
+    renderAll();
+    loadTasks();
+  } else {
+    toast(errMsg(j), 'err');
+    btn.disabled = false;
+  }
+}
+
+function renderMilestones(list) {
+  const box = $('#milestoneBox');
+  box.innerHTML = '';
+  list.forEach(t => {
+    const card = h('div', 'ach' + (t.done ? ' unlocked' : ''));
+    const top = h('div', 'top');
+    top.appendChild(h('span', '', '🎯 ' + T('msTitle', { n: t.need })));
+    top.appendChild(h('span', 'reward', '+' + fmt(t.reward) + ' GH'));
+    card.appendChild(top);
+    const bar = h('div', 'bar');
+    const fill = h('i');
+    fill.style.width = Math.min(100, (t.progress / t.need) * 100) + '%';
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    const foot = h('div');
+    foot.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px';
+    foot.appendChild(h('span', 'muted', T('msLocked', { c: t.progress, n: t.need })));
+    if (t.done) {
+      foot.appendChild(h('span', 'tag ok', '✓ ' + T('doneTag')));
+    } else if (t.can_claim) {
+      const b = h('button', 'btn-sm', T('msClaim', { gh: t.reward }));
+      b.onclick = () => claimMilestone(t.id, b);
+      foot.appendChild(b);
+    } else {
+      foot.appendChild(h('span', 'tag gray', '🔒'));
+    }
+    card.appendChild(foot);
+    box.appendChild(card);
+  });
+}
+
+async function claimMilestone(id, btn) {
+  btn.disabled = true;
+  const j = await api('/api/tasks/referral/claim', { task_id: id });
+  if (j.ok) {
+    toast(T('wtOk', { gh: j.reward }), 'ok');
+    burst();
+    await load();
+    loadTasks();
+  } else {
+    toast(errMsg(j), 'err');
+    btn.disabled = false;
+  }
+}
+
+async function redeemGift() {
+  const code = $('#giftIn').value.trim();
+  if (!code) return;
+  const btn = $('#giftBtn');
+  btn.disabled = true;
+  const j = await api('/api/gift/redeem', { code: code });
+  btn.disabled = false;
+  if (j.ok) {
+    $('#giftIn').value = '';
+    toast(T('giftOk', { amount: fmt(j.amount), type: j.reward_type }), 'ok');
+    burst();
+    await load();
+  } else {
+    toast(errMsg(j), 'err');
+  }
+}
+
+/* ---------- lucky boxes ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BOX_ICON = { free: '🎁', silver: '🥈', gold: '🥇' };
+const BOX_TIER = { free: 'tier-free', silver: 'tier-silver', gold: 'tier-gold' };
+const BOX_NAME = { free: 'boxFree', silver: 'boxSilver', gold: 'boxGold' };
+
+function boxWinChance(cfg) {
+  const wins = cfg.items.filter(i => i.value > 0).reduce((s, i) => s + i.count, 0);
+  return Math.round((wins / cfg.total) * 1000) / 10;
+}
+
+function renderBoxes() {
+  if (!ME || !ME.boxes) return;
+  const box = $('#boxList');
+  box.innerHTML = '';
+  ME.boxes.list.forEach(cfg => {
+    const card = h('div', 'glass bx-card ' + BOX_TIER[cfg.type]);
+    card.id = 'bx-' + cfg.type;
+    card.appendChild(h('div', 'bx-ico', BOX_ICON[cfg.type]));
+    const info = h('div', 'bx-info');
+    info.appendChild(h('b', '', T(BOX_NAME[cfg.type])));
+    info.appendChild(h('span', '', cfg.type === 'free' ? T('boxFreeDesc') : T('boxPaidDesc')));
+    info.appendChild(h('span', 'bx-chance', T('boxChance', { p: boxWinChance(cfg) })));
+    const dt = h('button', 'bx-link', T('boxDrops'));
+    dt.onclick = () => openDrops(cfg.type);
+    info.appendChild(dt);
+    card.appendChild(info);
+    const act = h('div', 'bx-act');
+    const btn = h('button', 'btn-sm bx-btn', cfg.type === 'free' ? T('boxOpen') : T('boxCost', { c: fmt(cfg.cost) }));
+    btn.onclick = () => openBox(cfg.type);
+    act.appendChild(btn);
+    act.appendChild(h('div', 'bx-timer'));
+    card.appendChild(act);
+    box.appendChild(card);
+  });
+  updateBoxes();
+}
+
+function updateBoxes() {
+  if (!ME || !ME.boxes) return;
+  ME.boxes.list.forEach(cfg => {
+    const card = $('#bx-' + cfg.type);
+    if (!card) return;
+    const btn = card.querySelector('.bx-btn');
+    const timer = card.querySelector('.bx-timer');
+    if (cfg.type === 'free') {
+      const left = ME.boxes.free_next_at - nowS();
+      const ready = left <= 0;
+      btn.disabled = !ready;
+      timer.textContent = ready ? T('boxReady') : T('boxNext', { t: hms(left) });
+    } else {
+      const can = ME.user.balance + 1e-9 >= cfg.cost;
+      btn.disabled = !can;
+      timer.textContent = can ? '' : T('err_insufficient');
+    }
+  });
+}
+
+function reelLabel(v) {
+  return v > 0 ? '+' + fmt(v) + ' GH' : T('boxEmpty');
+}
+
+function cellClass(v) {
+  return v === 0 ? 'z' : (v >= 500 ? 'gold' : (v >= 150 ? 'hi' : 'lo'));
+}
+
+function buildOverlay(cfg) {
+  const root = h('div', 'box-ov');
+  const panel = h('div', 'box-panel glass');
+  panel.appendChild(h('div', 'box-title', T(BOX_NAME[cfg.type])));
+  const chest = h('div', 'chest shake ' + BOX_TIER[cfg.type], BOX_ICON[cfg.type]);
+  panel.appendChild(chest);
+  const reelWrap = h('div', 'reel-wrap');
+  const strip = h('div', 'reel');
+  reelWrap.appendChild(strip);
+  reelWrap.appendChild(h('div', 'reel-pointer'));
+  panel.appendChild(reelWrap);
+  const res = h('div', 'box-result');
+  panel.appendChild(res);
+  const closeBtn = h('button', 'btn-neon', T('boxClose'));
+  closeBtn.style.display = 'none';
+  closeBtn.onclick = () => { root.classList.remove('show'); setTimeout(() => { root.remove(); load(); }, 300); };
+  panel.appendChild(closeBtn);
+  root.appendChild(panel);
+  return { root, chest, reelWrap, strip, res, closeBtn };
+}
+
+function spinReel(wrap, strip, idx) {
+  return new Promise(resolve => {
+    const CELL = 92; // 84px card + 8px gap
+    const center = wrap.clientWidth / 2;
+    const jitter = (Math.random() - 0.5) * 24; // stays within the winning card
+    const target = center - 42 - idx * CELL + jitter;
+    strip.style.transition = 'none';
+    strip.style.transform = 'translate3d(0px,0,0)';
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    strip.addEventListener('transitionend', finish, { once: true });
+    setTimeout(finish, 5200);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      strip.style.transition = 'transform 4.6s cubic-bezier(.12,.75,.1,1)';
+      strip.style.transform = 'translate3d(' + target + 'px,0,0)';
+    }));
+  });
+}
+
+async function openBox(type) {
+  const cfg = ME.boxes.list.find(b => b.type === type);
+  if (!cfg) return;
+  if (type === 'free') {
+    if (nowS() < ME.boxes.free_next_at) { toast(T('err_box_cooldown'), 'err'); return; }
+  } else {
+    if (ME.user.balance + 1e-9 < cfg.cost) { toast(T('err_insufficient'), 'err'); return; }
+    const ok = await confirmBox(T('boxConfirm', { name: T(BOX_NAME[type]), c: fmt(cfg.cost) }));
+    if (!ok) return;
+  }
+
+  const ov = buildOverlay(cfg);
+  document.body.appendChild(ov.root);
+  requestAnimationFrame(() => ov.root.classList.add('show'));
+
+  const reqP = api('/api/box/open', { box: type });
+  await sleep(1400); // chest shakes while the server rolls
+  const j = await reqP;
+  if (!j.ok) {
+    ov.root.remove();
+    toast(errMsg(j), 'err');
+    await load();
+    return;
+  }
+
+  ov.chest.classList.remove('shake');
+  ov.chest.classList.add('opened');
+  await sleep(550);
+  buildReel(ov.strip, j.reel);
+  ov.reelWrap.classList.add('show');
+  await sleep(120);
+  await spinReel(ov.reelWrap, ov.strip, j.reel_win);
+  if (ov.strip.children[j.reel_win]) ov.strip.children[j.reel_win].classList.add('picked');
+
+  ME.user.balance = j.balance;
+  ME.user.gh = j.gh;
+  renderAll();
+  ov.res.classList.add('show');
+  if (j.win > 0) {
+    ov.res.classList.add('win');
+    ov.res.textContent = T('boxPrize', { v: fmt(j.win) });
+    burst(); setTimeout(burst, 350);
+  } else {
+    ov.res.classList.add('lose');
+    ov.res.textContent = T('boxNothing');
+  }
+  ov.closeBtn.style.display = 'block';
+}
+
+function buildReel(strip, reel) {
+  strip.innerHTML = '';
+  reel.forEach(v => {
+    const c = h('div', 'reel-cell ' + cellClass(v));
+    c.appendChild(h('span', 'rc-ico', v > 0 ? '💎' : '💨'));
+    c.appendChild(h('span', 'rc-txt', reelLabel(v)));
+    strip.appendChild(c);
+  });
+}
+
+function openDrops(type) {
+  const cfg = ME.boxes.list.find(b => b.type === type);
+  if (!cfg) return;
+  openSheetHtml(T('boxDropsTitle', { name: T(BOX_NAME[type]) }), body => {
+    body.appendChild(h('div', 'muted', T('boxChance', { p: boxWinChance(cfg) }) + ' · ' + cfg.total + ' items'));
+    cfg.items.slice().sort((a, b) => b.value - a.value).forEach(it => {
+      const row = h('div', 'row');
+      row.appendChild(h('div', 'ttl', it.value > 0 ? '+' + fmt(it.value) + ' GH' : T('boxEmpty')));
+      const pct = ((it.count / cfg.total) * 100).toFixed(1);
+      row.appendChild(h('span', 'reward', it.count + '× · ' + pct + '%'));
+      body.appendChild(row);
+    });
+  });
+}
+
+/* ---------- bottom sheets ---------- */
+function openSheetHtml(title, fill) {
+  $('#sheetTitle').textContent = title;
+  const body = $('#sheetBody');
+  body.innerHTML = '';
+  $('#sheetBg').classList.add('show');
+  $('#sheet').classList.add('show');
+  fill(body);
+}
+
+function closeSheet() {
+  $('#sheetBg').classList.remove('show');
+  $('#sheet').classList.remove('show');
+}
+
+function statBox(label, value) {
+  const b = h('div', 'glass box');
+  b.appendChild(h('b', '', String(value)));
+  b.appendChild(h('span', '', label));
+  return b;
+}
+
+function listBlock(title, rows) {
+  const wrap = h('div');
+  wrap.appendChild(h('div', 'sheet-sub', title));
+  if (!rows.length) { wrap.appendChild(h('div', 'empty', T('noData'))); return wrap; }
+  rows.forEach(([a, b]) => {
+    const r = h('div', 'row');
+    r.appendChild(h('div', 'ttl', a));
+    r.appendChild(h('span', 'reward', b));
+    wrap.appendChild(r);
+  });
+  return wrap;
+}
+
+async function openSheet(key) {
+  if (key === 'leader') {
+    openSheetHtml(T('sheetLeader'), body => body.appendChild(h('div', 'empty', '…')));
+    const j = await api('/api/leaderboard');
+    const body = $('#sheetBody');
+    body.innerHTML = '';
+    if (!j.ok) { body.appendChild(h('div', 'empty', errMsg(j))); return; }
+    body.appendChild(listBlock(T('lbRef'), j.referrers.map((r, i) => [(i + 1) + '. ' + r.name, r.count + ' 👥'])));
+    body.appendChild(listBlock(T('lbGh'), j.miners.map((r, i) => [(i + 1) + '. ' + r.name, fmt(r.gh) + ' GH'])));
+  } else if (key === 'activity') {
+    openSheetHtml(T('sheetActivity'), body => body.appendChild(h('div', 'empty', '…')));
+    const j = await api('/api/activity');
+    const body = $('#sheetBody');
+    body.innerHTML = '';
+    if (!j.ok) { body.appendChild(h('div', 'empty', errMsg(j))); return; }
+    if (!j.items.length) { body.appendChild(h('div', 'empty', T('noData'))); return; }
+    j.items.forEach(it => {
+      const r = h('div', 'row');
+      const left = h('div');
+      left.appendChild(h('div', 'ttl', T('k_' + it.kind) || it.kind));
+      left.appendChild(h('div', 'meta', dateLoc(it.created_at) + (it.note ? ' · ' + it.note : '')));
+      r.appendChild(left);
+      if (it.amount) r.appendChild(h('span', 'reward', (it.kind === 'withdraw' ? '-' : '+') + fmt(it.amount)));
+      body.appendChild(r);
+    });
+  } else if (key === 'network') {
+    openSheetHtml(T('sheetNetwork'), body => body.appendChild(h('div', 'empty', '…')));
+    const j = await api('/api/network');
+    const body = $('#sheetBody');
+    body.innerHTML = '';
+    if (!j.ok) { body.appendChild(h('div', 'empty', errMsg(j))); return; }
+    const grid = h('div', 'sgrid');
+    grid.appendChild(statBox(T('netUsers'), fmt(j.users)));
+    grid.appendChild(statBox(T('netVerified'), fmt(j.verified)));
+    grid.appendChild(statBox(T('netMiners'), fmt(j.miners)));
+    grid.appendChild(statBox(T('netGh'), fmt(j.total_gh)));
+    grid.appendChild(statBox(T('netBal'), fmt(j.total_balance)));
+    grid.appendChild(statBox(T('netPaid'), fmt(j.paid)));
+    body.appendChild(grid);
+  } else if (key === 'ach') {
+    openSheetHtml(T('sheetAch'), body => {
+      const u = ME.user, r = ME.referral;
+      const items = [
+        { k: 'a_wallet', v: u.wallet ? 1 : 0, t: 1 },
+        { k: 'a_miner', v: ME.miner.cycle_start > 0 ? 1 : 0, t: 1 },
+        { k: 'a_ref1', v: r.credited, t: 1 },
+        { k: 'a_ref10', v: r.credited, t: 10 },
+        { k: 'a_gh10', v: u.gh, t: 10 },
+        { k: 'a_bal1k', v: u.balance, t: 1000 },
+        { k: 'a_daily', v: ME.daily.streak, t: 3 },
+      ];
+      items.forEach(it => {
+        const done = it.v >= it.t;
+        const card = h('div', 'ach' + (done ? ' unlocked' : ''));
+        const top = h('div', 'top');
+        top.appendChild(h('span', '', (done ? '🏅 ' : '🔒 ') + T(it.k)));
+        top.appendChild(h('span', done ? 'tag ok' : 'tag gray', done ? '✓' : fmt(Math.min(it.v, it.t)) + ' / ' + fmt(it.t)));
+        card.appendChild(top);
+        const bar = h('div', 'bar');
+        const fill = h('i');
+        fill.style.width = Math.min(100, (it.v / it.t) * 100) + '%';
+        bar.appendChild(fill);
+        card.appendChild(bar);
+        body.appendChild(card);
+      });
+    });
+  } else if (key === 'guide') {
+    openSheetHtml(T('sheetGuide'), body => {
+      const ol = h('ol', 'guide');
+      ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'].forEach(k => ol.appendChild(h('li', '', T(k))));
+      body.appendChild(ol);
+    });
+  }
+}
+
+/* ---------- init ---------- */
+applyI18n();
+show('home');
+load();
+setInterval(tick, 250);
+setInterval(() => { if (ME && !document.hidden && !RELOADING) load(); }, 60000);
+</script>
 </body>
 </html>
