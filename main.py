@@ -1,0 +1,1133 @@
+#!/usr/bin/env python3
+"""
+Dark Airdrop (ایردراپ دارک) - All-in-One Telegram Bot + Mini App Server for Render.com
+======================================================================================
+3-File Deployment Pack:
+  1. main.py          (Telegram Bot + aiohttp REST API + 20-Feature Admin + 5m Keep-Alive + 12h Auto Backup)
+  2. webapp.html      (Dark Futuristic Bilingual Telegram Mini App - 4 Tabs + Gates)
+  3. requirements.txt (Dependencies)
+
+Required Render Environment Variables:
+  BOT_TOKEN            -> Your Telegram Bot Token from @BotFather (rotate if previously shared)
+  ADMIN_ID             -> 8248647747
+  RENDER_EXTERNAL_URL  -> Auto-set by Render (or paste your https://your-app.onrender.com URL)
+  PORT                 -> Auto-set by Render (defaults to 10000)
+"""
+
+import asyncio
+import csv
+import hmac
+import hashlib
+import io
+import json
+import logging
+import os
+import random
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+import aiohttp
+import aiosqlite
+from aiohttp import web
+from telegram import (
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    WebAppInfo,
+)
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    CallbackQueryHandler,
+    MessageHandler,
+    ContextTypes,
+    filters,
+)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("DarkAirdrop")
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "8248647747"))
+PORT = int(os.environ.get("PORT", "10000"))
+APP_URL = (os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("WEBAPP_URL") or "").rstrip("/")
+DB_PATH = os.environ.get("DB_PATH", "dark_airdrop.db")
+BASE_DIR = Path(__file__).parent
+
+TON_FRIENDLY_RE = re.compile(r"^(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}$")
+TON_RAW_RE = re.compile(r"^(0|-1):[a-fA-F0-9]{64}$")
+
+DEFAULT_CONFIG = {
+    "bot_name": "Dark Airdrop",
+    "bot_name_fa": "ایردراپ دارک",
+    "mining_rate_per_gh": "1",
+    "starting_gh": "1",
+    "cycle_hours": "24",
+    "ref_reward_dark": "50",
+    "ref_reward_gh": "1",
+    "min_withdrawal": "1000",
+    "daily_rewards": "[5, 8, 15, 20, 30, 40, 50]",
+    "force_join_enabled": "1",
+    "captcha_enabled": "1",
+    "maintenance_mode": "0",
+    "maintenance_msg": "ربات در حال بروزرسانی است / Bot under maintenance.",
+    "backup_hours": "12",
+    "keepalive_count": "0",
+    "last_backup_ts": "0",
+}
+
+ADMIN_INPUT_STATE: dict[int, str] = {}
+BOT_USERNAME = "DarkAirdropBot"
+
+
+def now_ts() -> float:
+    return time.time()
+
+
+def valid_ton_wallet(addr: str) -> bool:
+    addr = (addr or "").strip()
+    return bool(TON_FRIENDLY_RE.match(addr) or TON_RAW_RE.match(addr))
+
+
+def make_captcha():
+    op = random.choice(["+", "-", "×"])
+    if op == "+":
+        a, b = random.randint(3, 22), random.randint(2, 16)
+        return f"{a} + {b} = ?", a + b
+    if op == "-":
+        a, b = random.randint(10, 29), random.randint(1, 9)
+        return f"{a} - {b} = ?", a - b
+    a, b = random.randint(2, 9), random.randint(2, 8)
+    return f"{a} × {b} = ?", a * b
+
+
+def verify_webapp_init_data(init_data: str) -> dict | None:
+    if not init_data or not BOT_TOKEN:
+        return None
+    try:
+        params = dict(parse_qsl(init_data, keep_blank_values=True))
+        hash_val = params.pop("hash", None)
+        if not hash_val:
+            return None
+        data_check = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
+        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, data_check.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calc, hash_val):
+            return None
+        return json.loads(params["user"]) if "user" in params else None
+    except Exception:
+        return None
+
+
+# ============================================================
+# DATABASE LAYER (SQLite via aiosqlite)
+# ============================================================
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS users (
+                tg_id INTEGER PRIMARY KEY,
+                first_name TEXT DEFAULT 'User',
+                username TEXT DEFAULT '',
+                language TEXT DEFAULT '',
+                ref_code TEXT UNIQUE,
+                referred_by INTEGER,
+                balance_dark REAL DEFAULT 0,
+                total_mined REAL DEFAULT 0,
+                total_withdrawn REAL DEFAULT 0,
+                gh_power REAL DEFAULT 1,
+                miner_active INTEGER DEFAULT 0,
+                miner_started_at REAL DEFAULT 0,
+                channels_verified INTEGER DEFAULT 0,
+                captcha_verified INTEGER DEFAULT 0,
+                captcha_q TEXT DEFAULT '',
+                captcha_a INTEGER DEFAULT 0,
+                miner_ever_started INTEGER DEFAULT 0,
+                ref_awarded INTEGER DEFAULT 0,
+                streak_day INTEGER DEFAULT 0,
+                last_checkin_at REAL DEFAULT 0,
+                ton_wallet TEXT DEFAULT '',
+                is_banned INTEGER DEFAULT 0,
+                created_at REAL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS forced_channels (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_fa TEXT NOT NULL,
+                title_en TEXT NOT NULL,
+                username TEXT NOT NULL,
+                invite_url TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_fa TEXT NOT NULL,
+                title_en TEXT NOT NULL,
+                channel_username TEXT DEFAULT '',
+                target_url TEXT NOT NULL,
+                reward_dark REAL NOT NULL,
+                requires_check INTEGER DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS task_claims (
+                user_tg_id INTEGER,
+                task_id INTEGER,
+                claimed_at REAL,
+                PRIMARY KEY (user_tg_id, task_id)
+            );
+            CREATE TABLE IF NOT EXISTS withdrawals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_tg_id INTEGER NOT NULL,
+                amount_dark REAL NOT NULL,
+                ton_wallet TEXT NOT NULL,
+                status TEXT DEFAULT 'pending',
+                created_at REAL NOT NULL,
+                processed_at REAL
+            );
+            """
+        )
+        for k, v in DEFAULT_CONFIG.items():
+            await db.execute("INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)", (k, v))
+        await db.commit()
+
+
+async def get_cfg() -> dict:
+    async with aiosqlite.connect(DB_PATH) as db:
+        rows = await db.execute_fetchall("SELECT key, value FROM config")
+        return {k: v for k, v in rows}
+
+
+async def set_cfg(key: str, value: str):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, str(value)),
+        )
+        await db.commit()
+
+
+async def get_or_create_user(tg_id: int, first_name="User", username="", ref_code_param=""):
+    cfg = await get_cfg()
+    start_gh = float(cfg.get("starting_gh", "1"))
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,))
+        row = await cur.fetchone()
+        if row:
+            return dict(row)
+
+        ref_by = None
+        if ref_code_param:
+            clean = ref_code_param.replace("ref_", "").strip()
+            rcur = await db.execute(
+                "SELECT tg_id FROM users WHERE ref_code=? OR CAST(tg_id AS TEXT)=?",
+                (clean, clean),
+            )
+            rrow = await rcur.fetchone()
+            if rrow and int(rrow["tg_id"]) != tg_id:
+                ref_by = int(rrow["tg_id"])
+
+        my_code = f"DK{tg_id}"
+        await db.execute(
+            """INSERT INTO users
+               (tg_id, first_name, username, ref_code, referred_by, gh_power, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (tg_id, first_name or "User", username or "", my_code, ref_by, start_gh, now_ts()),
+        )
+        await db.commit()
+        cur = await db.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,))
+        return dict(await cur.fetchone())
+
+
+async def build_backup_json() -> tuple[str, int, float]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        data = {}
+        for tbl in ["config", "users", "forced_channels", "tasks", "task_claims", "withdrawals"]:
+            rows = await db.execute_fetchall(f"SELECT * FROM {tbl}")
+            data[tbl] = [dict(r) for r in rows]
+        payload = {
+            "version": "1.0.0",
+            "app": "DarkAirdrop",
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "data": data,
+        }
+        user_count = len(data["users"])
+        supply = sum(float(u.get("balance_dark") or 0) for u in data["users"])
+        return json.dumps(payload, ensure_ascii=False, indent=2), user_count, supply
+
+
+async def restore_backup_json(raw_json: str) -> dict:
+    payload = json.loads(raw_json)
+    data = payload.get("data", {})
+    if "users" not in data:
+        raise ValueError("Invalid backup JSON structure")
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        for tbl in ["task_claims", "withdrawals", "tasks", "forced_channels", "users", "config"]:
+            await db.execute(f"DELETE FROM {tbl}")
+        for tbl in ["config", "users", "forced_channels", "tasks", "task_claims", "withdrawals"]:
+            rows = data.get(tbl, [])
+            if not rows:
+                continue
+            cols = list(rows[0].keys())
+            placeholders = ",".join(["?"] * len(cols))
+            col_sql = ",".join(cols)
+            for r in rows:
+                await db.execute(
+                    f"INSERT INTO {tbl} ({col_sql}) VALUES ({placeholders})",
+                    [r.get(c) for c in cols],
+                )
+        await db.commit()
+    return {
+        "users": len(data.get("users", [])),
+        "channels": len(data.get("forced_channels", [])),
+        "tasks": len(data.get("tasks", [])),
+        "withdrawals": len(data.get("withdrawals", [])),
+    }
+
+
+async def check_user_in_channel(bot, channel_username: str, user_id: int) -> bool:
+    ch = channel_username.strip()
+    if not ch.startswith("@") and not ch.startswith("-100"):
+        ch = "@" + ch
+    try:
+        member = await bot.get_chat_member(chat_id=ch, user_id=user_id)
+        return member.status in ("creator", "administrator", "member", "restricted")
+    except Exception as e:
+        logger.warning("getChatMember failed for %s / %s: %s", ch, user_id, e)
+        return False
+
+
+def compute_miner(user: dict, cfg: dict) -> dict:
+    rate_per_gh = float(cfg.get("mining_rate_per_gh", "1"))
+    cycle_sec = float(cfg.get("cycle_hours", "24")) * 3600.0
+    gh = float(user.get("gh_power") or 1)
+    cap = gh * rate_per_gh
+    started = float(user.get("miner_started_at") or 0)
+    active_flag = bool(user.get("miner_active"))
+    if started <= 0:
+        return {
+            "active": False,
+            "is_full": False,
+            "mined": 0.0,
+            "capacity": cap,
+            "remaining": cycle_sec,
+            "progress": 0.0,
+        }
+    elapsed = max(0.0, now_ts() - started)
+    is_full = elapsed >= cycle_sec
+    clamped = min(elapsed, cycle_sec)
+    mined = cap * (clamped / cycle_sec)
+    return {
+        "active": active_flag and not is_full,
+        "is_full": is_full,
+        "mined": mined,
+        "capacity": cap,
+        "remaining": max(0.0, cycle_sec - clamped),
+        "progress": min(100.0, (clamped / cycle_sec) * 100.0),
+    }
+
+
+# ============================================================
+# TELEGRAM BOT HANDLERS (/start, language, Mini App, /admin 20 features)
+# ============================================================
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    tg_user = update.effective_user
+    if not tg_user:
+        return
+    ref_param = context.args[0] if context.args else ""
+    user = await get_or_create_user(tg_user.id, tg_user.first_name, tg_user.username or "", ref_param)
+    if user["is_banned"]:
+        await update.message.reply_text("⛔ حساب شما مسدود شده است / Your account is banned.")
+        return
+
+    kb = InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("🇮🇷 فارسی", callback_data="lang:fa"),
+                InlineKeyboardButton("🇬🇧 English", callback_data="lang:en"),
+            ]
+        ]
+    )
+    await update.message.reply_text(
+        "🌑 <b>ایردراپ دارک | Dark Airdrop</b>\n\n"
+        "زبان ربات را انتخاب کنید:\n"
+        "Choose the bot language:",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+
+
+async def send_miniapp_button(query_or_msg, lang: str, ref_code: str = ""):
+    url = APP_URL if APP_URL else "https://example.com"
+    if lang == "fa":
+        text = (
+            "✅ زبان فارسی انتخاب شد!\n\n"
+            "🚀 حالا برای استفاده از ربات وارد مینی اپ شوید:"
+        )
+        btn_label = "🚀 ورود به مینی اپ دارک"
+    else:
+        text = (
+            "✅ English selected!\n\n"
+            "🚀 Now enter the Mini App to use the bot:"
+        )
+        btn_label = "🚀 Launch Dark Mini App"
+
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(btn_label, web_app=WebAppInfo(url=f"{url}?lang={lang}"))],
+            [InlineKeyboardButton("🌐 تغییر زبان / Language", callback_data="lang:reset")],
+        ]
+    )
+    await query_or_msg.edit_message_text(text, parse_mode="HTML", reply_markup=kb)
+
+
+def admin_keyboard() -> InlineKeyboardMarkup:
+    """20 practical admin capabilities organized cleanly in inline glass buttons."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("📊 1. آمار ربات", callback_data="adm:stats"),
+                InlineKeyboardButton("💸 2. برداشت‌های منتظر", callback_data="adm:withdraws"),
+            ],
+            [
+                InlineKeyboardButton("➕ 3. افزودن کانال اجباری", callback_data="adm:add_ch"),
+                InlineKeyboardButton("🗑 4. حذف کانال اجباری", callback_data="adm:del_ch"),
+            ],
+            [
+                InlineKeyboardButton("➕ 5. افزودن تسک کانال", callback_data="adm:add_task"),
+                InlineKeyboardButton("🗑 6. حذف تسک", callback_data="adm:del_task"),
+            ],
+            [
+                InlineKeyboardButton("🎁 7. پاداش زیرمجموعه DARK", callback_data="adm:set_ref_dark"),
+                InlineKeyboardButton("⚡ 8. پاداش زیرمجموعه GH", callback_data="adm:set_ref_gh"),
+            ],
+            [
+                InlineKeyboardButton("💰 9. حداقل برداشت", callback_data="adm:set_min_wd"),
+                InlineKeyboardButton("⛏ 10. نرخ ماینر (1GH)", callback_data="adm:set_rate"),
+            ],
+            [
+                InlineKeyboardButton("🚀 11. GH اولیه", callback_data="adm:set_start_gh"),
+                InlineKeyboardButton("📅 12. پاداش ۷ روزه", callback_data="adm:set_daily"),
+            ],
+            [
+                InlineKeyboardButton("👤 13. تغییر موجودی/GH کاربر", callback_data="adm:edit_user"),
+                InlineKeyboardButton("🚫 14. بن / آنبن کاربر", callback_data="adm:ban_user"),
+            ],
+            [
+                InlineKeyboardButton("📢 15. پیام همگانی", callback_data="adm:broadcast"),
+                InlineKeyboardButton("🔒 16. جوین اجباری ON/OFF", callback_data="adm:tog_force"),
+            ],
+            [
+                InlineKeyboardButton("🧮 17. کپچا ON/OFF", callback_data="adm:tog_cap"),
+                InlineKeyboardButton("🛠 18. حالت تعمیرات ON/OFF", callback_data="adm:tog_maint"),
+            ],
+            [
+                InlineKeyboardButton("📦 19. بکاپ کامل JSON", callback_data="adm:backup"),
+                InlineKeyboardButton("♻️ 20. بازگردانی بکاپ / CSV", callback_data="adm:restore_info"),
+            ],
+        ]
+    )
+
+
+async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    ADMIN_INPUT_STATE.pop(ADMIN_ID, None)
+    cfg = await get_cfg()
+    await update.message.reply_text(
+        f"🛡 <b>پنل مدیریت حرفه‌ای ایردراپ دارک (۲۰ قابلیت)</b>\n"
+        f"Keep-Alive pings: <code>{cfg.get('keepalive_count', '0')}</code>\n"
+        f"Auto Backup: every <code>{cfg.get('backup_hours', '12')}h</code>",
+        parse_mode="HTML",
+        reply_markup=admin_keyboard(),
+    )
+
+
+async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    uid = query.from_user.id
+
+    # Language selection
+    if data == "lang:reset":
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🇮🇷 فارسی", callback_data="lang:fa"), InlineKeyboardButton("🇬🇧 English", callback_data="lang:en")]]
+        )
+        await query.edit_message_text("زبان ربات را انتخاب کنید / Choose language:", reply_markup=kb)
+        return
+
+    if data.startswith("lang:"):
+        lang = data.split(":")[1]
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET language=? WHERE tg_id=?", (lang, uid))
+            await db.commit()
+        await send_miniapp_button(query, lang)
+        return
+
+    # Admin-only callbacks
+    if uid != ADMIN_ID:
+        return
+
+    # Withdrawal "انجام شد" / Reject inline buttons!
+    if data.startswith("wd_done:") or data.startswith("wd_reject:"):
+        action, wd_id_str = data.split(":")
+        wd_id = int(wd_id_str)
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute("SELECT * FROM withdrawals WHERE id=?", (wd_id,))
+            wd = await cur.fetchone()
+            if not wd or wd["status"] != "pending":
+                await query.edit_message_text("⚠️ این درخواست قبلا بررسی شده است.")
+                return
+            user_tg = int(wd["user_tg_id"])
+            amount = float(wd["amount_dark"])
+            if action == "wd_done":
+                await db.execute(
+                    "UPDATE withdrawals SET status='completed', processed_at=? WHERE id=?",
+                    (now_ts(), wd_id),
+                )
+                await db.execute(
+                    "UPDATE users SET total_withdrawn = total_withdrawn + ? WHERE tg_id=?",
+                    (amount, user_tg),
+                )
+                await db.commit()
+                await query.edit_message_text(f"✅ درخواست برداشت #{wd_id} ({amount} DARK) انجام شد و به کاربر اطلاع داده شد.")
+                try:
+                    await context.bot.send_message(
+                        chat_id=user_tg,
+                        text=f"✅ <b>درخواست برداشت شما واریز و انجام شد!</b>\n\nمقدار: <b>{amount} DARK</b>\nکیف پول: <code>{wd['ton_wallet']}</code>",
+                        parse_mode="HTML",
+                    )
+                except Exception as e:
+                    logger.warning("Notify user failed: %s", e)
+            else:
+                await db.execute(
+                    "UPDATE withdrawals SET status='rejected', processed_at=? WHERE id=?",
+                    (now_ts(), wd_id),
+                )
+                await db.execute(
+                    "UPDATE users SET balance_dark = balance_dark + ? WHERE tg_id=?",
+                    (amount, user_tg),
+                )
+                await db.commit()
+                await query.edit_message_text(f"❌ درخواست #{wd_id} رد شد و {amount} DARK به موجودی کاربر بازگشت.")
+                try:
+                    await context.bot.send_message(
+                        chat_id=user_tg,
+                        text=f"❌ درخواست برداشت #{wd_id} رد شد و مبلغ {amount} DARK به موجودی شما بازگردانده شد.",
+                    )
+                except Exception:
+                    pass
+        return
+
+    if not data.startswith("adm:"):
+        return
+    cmd = data.split(":", 1)[1]
+    cfg = await get_cfg()
+
+    if cmd == "stats":
+        async with aiosqlite.connect(DB_PATH) as db:
+            u_cnt = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
+            m_cnt = (await (await db.execute("SELECT COUNT(*) FROM users WHERE miner_active=1")).fetchone())[0]
+            supply = (await (await db.execute("SELECT COALESCE(SUM(balance_dark),0) FROM users")).fetchone())[0]
+            wd_p = (await (await db.execute("SELECT COUNT(*) FROM withdrawals WHERE status='pending'")).fetchone())[0]
+            ch_cnt = (await (await db.execute("SELECT COUNT(*) FROM forced_channels")).fetchone())[0]
+            tk_cnt = (await (await db.execute("SELECT COUNT(*) FROM tasks")).fetchone())[0]
+        await query.message.reply_text(
+            f"📊 <b>آمار زنده ایردراپ دارک</b>\n\n"
+            f"👥 کل کاربران: <b>{u_cnt}</b>\n"
+            f"⛏ ماینرهای فعال: <b>{m_cnt}</b>\n"
+            f"💎 مجموع موجودی DARK: <b>{supply:.2f}</b>\n"
+            f"💸 برداشت‌های منتظر: <b>{wd_p}</b>\n"
+            f"📢 کانال‌های اجباری: <b>{ch_cnt}</b> | تسک‌ها: <b>{tk_cnt}</b>\n"
+            f"💓 پینگ Keep-Alive رندر: <b>{cfg.get('keepalive_count','0')}</b>",
+            parse_mode="HTML",
+        )
+    elif cmd == "withdraws":
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            rows = await db.execute_fetchall(
+                "SELECT * FROM withdrawals WHERE status='pending' ORDER BY id DESC LIMIT 15"
+            )
+        if not rows:
+            await query.message.reply_text("✅ هیچ درخواست برداشت منتظری وجود ندارد.")
+            return
+        for r in rows:
+            kb = InlineKeyboardMarkup(
+                [[
+                    InlineKeyboardButton("✅ انجام شد", callback_data=f"wd_done:{r['id']}"),
+                    InlineKeyboardButton("❌ رد و برگشت", callback_data=f"wd_reject:{r['id']}"),
+                ]]
+            )
+            await query.message.reply_text(
+                f"💸 درخواست #{r['id']}\n👤 آیدی: <code>{r['user_tg_id']}</code>\n"
+                f"💰 مقدار: <b>{r['amount_dark']} DARK</b>\n💼 TON: <code>{r['ton_wallet']}</code>",
+                parse_mode="HTML",
+                reply_markup=kb,
+            )
+    elif cmd == "add_ch":
+        ADMIN_INPUT_STATE[ADMIN_ID] = "add_ch"
+        await query.message.reply_text("فرمت ارسال کانال اجباری:\n<code>عنوان فارسی | Title EN | @username | https://t.me/username</code>", parse_mode="HTML")
+    elif cmd == "del_ch":
+        async with aiosqlite.connect(DB_PATH) as db:
+            rows = await db.execute_fetchall("SELECT id, title_fa, username FROM forced_channels")
+        if not rows:
+            await query.message.reply_text("کانالی ثبت نشده است.")
+            return
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(f"🗑 {r[1]} ({r[2]})", callback_data=f"adm:rm_ch:{r[0]}")] for r in rows]
+        )
+        await query.message.reply_text("کدام کانال حذف شود؟", reply_markup=kb)
+    elif cmd.startswith("rm_ch:"):
+        cid = int(cmd.split(":")[1])
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("DELETE FROM forced_channels WHERE id=?", (cid,))
+            await db.commit()
+        await query.edit_message_text("✅ کانال با موفقیت حذف شد.")
+    elif cmd == "add_task":
+        ADMIN_INPUT_STATE[ADMIN_ID] = "add_task"
+        await query.message.reply_text("فرمت ارسال تسک عضویت کانال:\n<code>عنوان فارسی | Title EN | @channel | https://t.me/channel | 25</code>", parse_mode="HTML")
+    elif cmd == "del_task":
+        async with aiosqlite.connect(DB_PATH) as db:
+            rows = await db.execute_fetchall("SELECT id, title_fa, reward_dark FROM tasks")
+        if not rows:
+            await query.message.reply_text("تسکی وجود ندارد.")
+            return
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(f"🗑 {r[1]} (+{r[2]} DARK)", callback_data=f"adm:rm_tk:{r[0]}")] for r in rows]
+        )
+        await query.message.reply_text("کدام تسک حذف شود؟", reply_markup=kb)
+    elif cmd.startswith("rm_tk:"):
+        tid = int(cmd.split(":")[1])
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("DELETE FROM tasks WHERE id=?", (tid,))
+            await db.commit()
+        await query.edit_message_text("✅ تسک با موفقیت حذف شد.")
+    elif cmd in ("set_ref_dark", "set_ref_gh", "set_min_wd", "set_rate", "set_start_gh", "set_daily", "edit_user", "ban_user", "broadcast"):
+        ADMIN_INPUT_STATE[ADMIN_ID] = cmd
+        prompts = {
+            "set_ref_dark": "عدد جدید پاداش DARK هر زیرمجموعه را بفرستید:",
+            "set_ref_gh": "عدد جدید پاداش GH هر زیرمجموعه را بفرستید:",
+            "set_min_wd": "حداقل برداشت جدید (DARK) را بفرستید:",
+            "set_rate": "مقدار DARK تولیدی هر 1 GH در 24 ساعت را بفرستید:",
+            "set_start_gh": "قدرت GH اولیه برای کاربران جدید را بفرستید:",
+            "set_daily": "۷ عدد با کاما برای پاداش روز ۱ تا ۷ بفرستید:\nمثال: <code>5,8,15,20,30,40,50</code>",
+            "edit_user": "فرمت ویرایش کاربر:\n<code>USER_ID DARK_DELTA GH_DELTA</code>\nمثال: <code>123456 500 2</code>",
+            "ban_user": "آیدی عددی کاربر را برای تغییر وضعیت بن/آنبن بفرستید:",
+            "broadcast": "متن پیام همگانی را ارسال کنید:",
+        }
+        await query.message.reply_text(prompts[cmd], parse_mode="HTML")
+    elif cmd == "tog_force":
+        nv = "0" if cfg.get("force_join_enabled") == "1" else "1"
+        await set_cfg("force_join_enabled", nv)
+        await query.message.reply_text(f"🔒 جوین اجباری: {'فعال ✅' if nv=='1' else 'غیرفعال ❌'}")
+    elif cmd == "tog_cap":
+        nv = "0" if cfg.get("captcha_enabled") == "1" else "1"
+        await set_cfg("captcha_enabled", nv)
+        await query.message.reply_text(f"🧮 کپچای ریاضی: {'فعال ✅' if nv=='1' else 'غیرفعال ❌'}")
+    elif cmd == "tog_maint":
+        nv = "0" if cfg.get("maintenance_mode") == "1" else "1"
+        await set_cfg("maintenance_mode", nv)
+        await query.message.reply_text(f"🛠 حالت تعمیرات: {'فعال ⚠️' if nv=='1' else 'غیرفعال ✅'}")
+    elif cmd == "backup":
+        raw, u_cnt, supply = await build_backup_json()
+        bio = io.BytesIO(raw.encode("utf-8"))
+        bio.name = f"dark-backup-{datetime.now().strftime('%Y%m%d-%H%M')}.json"
+        await context.bot.send_document(
+            chat_id=ADMIN_ID,
+            document=bio,
+            caption=f"📦 بکاپ کامل ایردراپ دارک\n👥 کاربران: {u_cnt}\n💎 موجودی کل: {supply:.2f} DARK",
+        )
+    elif cmd == "restore_info":
+        # Also send CSV export
+        async with aiosqlite.connect(DB_PATH) as db:
+            rows = await db.execute_fetchall("SELECT tg_id, first_name, username, balance_dark, gh_power, ton_wallet FROM users")
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["tg_id", "first_name", "username", "balance_dark", "gh_power", "ton_wallet"])
+        writer.writerows(rows)
+        cbio = io.BytesIO(out.getvalue().encode("utf-8"))
+        cbio.name = "dark-users.csv"
+        await context.bot.send_document(
+            chat_id=ADMIN_ID,
+            document=cbio,
+            caption="♻️ برای <b>بازگردانی بکاپ</b> کافیست فایل <code>.json</code> بکاپ را مستقیما در همین چت برای ربات ارسال کنید تا تمام اطلاعات برگردد!",
+            parse_mode="HTML",
+        )
+
+
+async def on_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    state = ADMIN_INPUT_STATE.pop(ADMIN_ID, None)
+    if not state:
+        return
+    txt = (update.message.text or "").strip()
+    try:
+        if state == "add_ch":
+            fa, en, usern, url = [p.strip() for p in txt.split("|")]
+            if not usern.startswith("@"):
+                usern = "@" + usern
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute(
+                    "INSERT INTO forced_channels (title_fa, title_en, username, invite_url) VALUES (?,?,?,?)",
+                    (fa, en, usern, url),
+                )
+                await db.commit()
+            await update.message.reply_text(f"✅ کانال {usern} اضافه شد.")
+        elif state == "add_task":
+            fa, en, ch, url, rew = [p.strip() for p in txt.split("|")]
+            if ch and not ch.startswith("@"):
+                ch = "@" + ch
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute(
+                    "INSERT INTO tasks (title_fa, title_en, channel_username, target_url, reward_dark) VALUES (?,?,?,?,?)",
+                    (fa, en, ch, url, float(rew)),
+                )
+                await db.commit()
+            await update.message.reply_text(f"✅ تسک {fa} (+{rew} DARK) اضافه شد.")
+        elif state == "set_ref_dark":
+            await set_cfg("ref_reward_dark", str(float(txt)))
+            await update.message.reply_text(f"✅ پاداش زیرمجموعه (DARK): {txt}")
+        elif state == "set_ref_gh":
+            await set_cfg("ref_reward_gh", str(float(txt)))
+            await update.message.reply_text(f"✅ پاداش زیرمجموعه (GH): {txt}")
+        elif state == "set_min_wd":
+            await set_cfg("min_withdrawal", str(float(txt)))
+            await update.message.reply_text(f"✅ حداقل برداشت: {txt} DARK")
+        elif state == "set_rate":
+            await set_cfg("mining_rate_per_gh", str(float(txt)))
+            await update.message.reply_text(f"✅ نرخ ماینر (1GH/24h): {txt} DARK")
+        elif state == "set_start_gh":
+            await set_cfg("starting_gh", str(float(txt)))
+            await update.message.reply_text(f"✅ قدرت GH اولیه: {txt}")
+        elif state == "set_daily":
+            nums = [float(x.strip()) for x in txt.split(",")]
+            if len(nums) != 7:
+                raise ValueError("Need exactly 7 numbers")
+            await set_cfg("daily_rewards", json.dumps(nums))
+            await update.message.reply_text(f"✅ پاداش ۷ روزه بروزرسانی شد: {nums}")
+        elif state == "edit_user":
+            uid_s, dark_d, gh_d = txt.split()
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute(
+                    "UPDATE users SET balance_dark = MAX(0, balance_dark + ?), gh_power = MAX(1, gh_power + ?) WHERE tg_id=?",
+                    (float(dark_d), float(gh_d), int(uid_s)),
+                )
+                await db.commit()
+            await update.message.reply_text("✅ موجودی و قدرت کاربر بروزرسانی شد.")
+        elif state == "ban_user":
+            uid_t = int(txt)
+            async with aiosqlite.connect(DB_PATH) as db:
+                cur = await db.execute("SELECT is_banned FROM users WHERE tg_id=?", (uid_t,))
+                row = await cur.fetchone()
+                if not row:
+                    await update.message.reply_text("کاربر پیدا نشد.")
+                    return
+                nv = 0 if row[0] else 1
+                await db.execute("UPDATE users SET is_banned=? WHERE tg_id=?", (nv, uid_t))
+                await db.commit()
+            await update.message.reply_text(f"✅ وضعیت کاربر {uid_t}: {'بن شد 🚫' if nv else 'آزاد شد ✅'}")
+        elif state == "broadcast":
+            async with aiosqlite.connect(DB_PATH) as db:
+                rows = await db.execute_fetchall("SELECT tg_id FROM users WHERE is_banned=0")
+            sent = 0
+            for (u_id,) in rows:
+                try:
+                    await context.bot.send_message(chat_id=int(u_id), text=f"📢 {txt}")
+                    sent += 1
+                    await asyncio.sleep(0.04)
+                except Exception:
+                    pass
+            await update.message.reply_text(f"✅ پیام همگانی برای {sent} کاربر ارسال شد.")
+    except Exception as e:
+        await update.message.reply_text(f"❌ خطا در فرمت ورودی: {e}")
+
+
+async def on_admin_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Restore full bot & users data simply by sending the backup .json file to the bot!"""
+    if update.effective_user.id != ADMIN_ID:
+        return
+    doc = update.message.document
+    if not doc or not (doc.file_name or "").endswith(".json"):
+        return
+    try:
+        tg_file = await doc.get_file()
+        raw_bytes = await tg_file.download_as_bytearray()
+        summary = await restore_backup_json(raw_bytes.decode("utf-8"))
+        await update.message.reply_text(
+            f"♻️ <b>بکاپ با موفقیت کامل بازگردانی شد!</b>\n\n"
+            f"👥 کاربران: <b>{summary['users']}</b>\n"
+            f"📢 کانال‌ها: <b>{summary['channels']}</b>\n"
+            f"📋 تسک‌ها: <b>{summary['tasks']}</b>\n"
+            f"💸 برداشت‌ها: <b>{summary['withdrawals']}</b>",
+            parse_mode="HTML",
+        )
+    except Exception as e:
+        await update.message.reply_text(f"❌ خطا در بازگردانی بکاپ: {e}")
+
+
+# ============================================================
+# AIOHTTP WEB SERVER (Serves webapp.html + Full REST API)
+# ============================================================
+async def resolve_api_user(request: web.Request, bot_app: Application) -> dict:
+    init_data = request.headers.get("X-Telegram-Init-Data", "")
+    parsed = verify_webapp_init_data(init_data)
+    if parsed and "id" in parsed:
+        return await get_or_create_user(
+            int(parsed["id"]), parsed.get("first_name", "User"), parsed.get("username", "")
+        )
+    # Fallback preview ID if opened outside Telegram WebApp
+    tg_id = int(request.query.get("tg_id") or request.headers.get("X-User-Id") or ADMIN_ID)
+    return await get_or_create_user(tg_id, "Preview User", "")
+
+
+def build_web_app(bot_app: Application) -> web.Application:
+    app = web.Application()
+
+    async def handle_health(_req):
+        return web.json_response({"ok": True, "status": "alive", "ts": now_ts()})
+
+    async def handle_index(_req):
+        html_path = BASE_DIR / "webapp.html"
+        return web.Response(text=html_path.read_text(encoding="utf-8"), content_type="text/html")
+
+    async def handle_state(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        miner = compute_miner(user, cfg)
+        if miner["is_full"] and user["miner_active"]:
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute("UPDATE users SET miner_active=0 WHERE tg_id=?", (user["tg_id"],))
+                await db.commit()
+            user["miner_active"] = 0
+
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            channels = [dict(r) for r in await db.execute_fetchall("SELECT * FROM forced_channels")]
+            tasks = [dict(r) for r in await db.execute_fetchall("SELECT * FROM tasks")]
+            claims = {r[0] for r in await db.execute_fetchall("SELECT task_id FROM task_claims WHERE user_tg_id=?", (user["tg_id"],))}
+            wds = [dict(r) for r in await db.execute_fetchall("SELECT * FROM withdrawals WHERE user_tg_id=? ORDER BY id DESC", (user["tg_id"],))]
+            refs = [dict(r) for r in await db.execute_fetchall("SELECT tg_id, first_name, ref_awarded, channels_verified, captcha_verified FROM users WHERE referred_by=?", (user["tg_id"],))]
+
+        daily_rewards = json.loads(cfg.get("daily_rewards", "[5,8,15,20,30,40,50]"))
+        rem_daily = max(0, int((float(user["last_checkin_at"]) + 86400) - now_ts())) if user["last_checkin_at"] else 0
+
+        return web.json_response({
+            "bot_username": BOT_USERNAME,
+            "config": {
+                "mining_rate_per_gh": float(cfg.get("mining_rate_per_gh", "1")),
+                "ref_reward_dark": float(cfg.get("ref_reward_dark", "50")),
+                "ref_reward_gh": float(cfg.get("ref_reward_gh", "1")),
+                "min_withdrawal": float(cfg.get("min_withdrawal", "1000")),
+                "daily_rewards": daily_rewards,
+                "force_join_enabled": cfg.get("force_join_enabled") == "1",
+                "captcha_enabled": cfg.get("captcha_enabled") == "1",
+                "maintenance_mode": cfg.get("maintenance_mode") == "1",
+            },
+            "user": user,
+            "miner": miner,
+            "daily": {
+                "rewards": daily_rewards,
+                "streak_day": int(user["streak_day"]),
+                "next_day": 1 if int(user["streak_day"]) >= 7 else int(user["streak_day"]) + 1,
+                "remaining_seconds": rem_daily,
+            },
+            "forced_channels": channels,
+            "tasks": [{**t, "claimed": t["id"] in claims} for t in tasks],
+            "withdrawals": wds,
+            "referrals": refs,
+        })
+
+    async def handle_lang(req):
+        user = await resolve_api_user(req, bot_app)
+        body = await req.json()
+        lang = "en" if body.get("language") == "en" else "fa"
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET language=? WHERE tg_id=?", (lang, user["tg_id"]))
+            await db.commit()
+        return web.json_response({"ok": True, "language": lang})
+
+    async def handle_verify_channels(req):
+        user = await resolve_api_user(req, bot_app)
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            channels = await db.execute_fetchall("SELECT username FROM forced_channels")
+        for ch in channels:
+            ok = await check_user_in_channel(bot_app.bot, ch["username"], user["tg_id"])
+            if not ok:
+                return web.json_response({"ok": False, "error": f"Join {ch['username']} first!"}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET channels_verified=1 WHERE tg_id=?", (user["tg_id"],))
+            await db.commit()
+        return web.json_response({"ok": True})
+
+    async def handle_captcha_get(req):
+        user = await resolve_api_user(req, bot_app)
+        q, a = make_captcha()
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET captcha_q=?, captcha_a=? WHERE tg_id=?", (q, a, user["tg_id"]))
+            await db.commit()
+        return web.json_response({"question": q})
+
+    async def handle_captcha_post(req):
+        user = await resolve_api_user(req, bot_app)
+        body = await req.json()
+        try:
+            ans = int(body.get("answer"))
+        except Exception:
+            ans = -9999
+        if ans != int(user.get("captcha_a") or -8888):
+            q, a = make_captcha()
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute("UPDATE users SET captcha_q=?, captcha_a=? WHERE tg_id=?", (q, a, user["tg_id"]))
+                await db.commit()
+            return web.json_response({"ok": False, "new_question": q}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET captcha_verified=1 WHERE tg_id=?", (user["tg_id"],))
+            await db.commit()
+        return web.json_response({"ok": True})
+
+    async def handle_miner_start(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        miner = compute_miner(user, cfg)
+        if miner["is_full"]:
+            return web.json_response({"error": "Tank is full! Claim first."}, status=400)
+        if miner["active"]:
+            return web.json_response({"error": "Already running."}, status=400)
+
+        ref_credited = False
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE users SET miner_active=1, miner_started_at=?, miner_ever_started=1 WHERE tg_id=?",
+                (now_ts(), user["tg_id"]),
+            )
+            # Credit referrer strictly AFTER joining channels + solving captcha + starting miner!
+            ch_ok = cfg.get("force_join_enabled") != "1" or bool(user["channels_verified"])
+            cap_ok = cfg.get("captcha_enabled") != "1" or bool(user["captcha_verified"])
+            if user["referred_by"] and not user["ref_awarded"] and ch_ok and cap_ok:
+                r_dark = float(cfg.get("ref_reward_dark", "50"))
+                r_gh = float(cfg.get("ref_reward_gh", "1"))
+                await db.execute("UPDATE users SET ref_awarded=1 WHERE tg_id=?", (user["tg_id"],))
+                await db.execute(
+                    "UPDATE users SET balance_dark=balance_dark+?, gh_power=gh_power+? WHERE tg_id=?",
+                    (r_dark, r_gh, int(user["referred_by"])),
+                )
+                ref_credited = True
+            await db.commit()
+
+        if ref_credited:
+            try:
+                await bot_app.bot.send_message(
+                    chat_id=int(user["referred_by"]),
+                    text=f"🎉 زیرمجموعه شما ({user['first_name']}) تمام مراحل را کامل کرد و ماینر را روشن کرد!\n+{cfg['ref_reward_dark']} DARK & +{cfg['ref_reward_gh']} GH اضافه شد.",
+                )
+            except Exception:
+                pass
+        return web.json_response({"ok": True, "referral_credited": ref_credited})
+
+    async def handle_miner_claim(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        miner = compute_miner(user, cfg)
+        amt = round(miner["mined"], 4)
+        if amt <= 0:
+            return web.json_response({"error": "Nothing to claim"}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE users SET balance_dark=balance_dark+?, total_mined=total_mined+?, miner_active=0, miner_started_at=0 WHERE tg_id=?",
+                (amt, amt, user["tg_id"]),
+            )
+            await db.commit()
+        return web.json_response({"ok": True, "claimed": amt})
+
+    async def handle_daily(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        if user["last_checkin_at"] and now_ts() - float(user["last_checkin_at"]) < 86400:
+            return web.json_response({"error": "Already claimed today"}, status=400)
+        rewards = json.loads(cfg.get("daily_rewards", "[5,8,15,20,30,40,50]"))
+        next_day = 1 if int(user["streak_day"]) >= 7 else int(user["streak_day"]) + 1
+        amt = float(rewards[next_day - 1])
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE users SET streak_day=?, last_checkin_at=?, balance_dark=balance_dark+? WHERE tg_id=?",
+                (next_day, now_ts(), amt, user["tg_id"]),
+            )
+            await db.commit()
+        return web.json_response({"ok": True, "day": next_day, "reward": amt})
+
+    async def handle_task_claim(req):
+        user = await resolve_api_user(req, bot_app)
+        tid = int((await req.json()).get("task_id"))
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            task = await (await db.execute("SELECT * FROM tasks WHERE id=?", (tid,))).fetchone()
+            if not task:
+                return web.json_response({"error": "Task not found"}, status=404)
+            already = await (await db.execute("SELECT 1 FROM task_claims WHERE user_tg_id=? AND task_id=?", (user["tg_id"], tid))).fetchone()
+            if already:
+                return web.json_response({"error": "Already claimed"}, status=400)
+            if task["requires_check"] and task["channel_username"]:
+                ok = await check_user_in_channel(bot_app.bot, task["channel_username"], user["tg_id"])
+                if not ok:
+                    return web.json_response({"error": "Join channel first"}, status=400)
+            await db.execute("INSERT INTO task_claims (user_tg_id, task_id, claimed_at) VALUES (?,?,?)", (user["tg_id"], tid, now_ts()))
+            await db.execute("UPDATE users SET balance_dark=balance_dark+? WHERE tg_id=?", (float(task["reward_dark"]), user["tg_id"]))
+            await db.commit()
+        return web.json_response({"ok": True, "reward": float(task["reward_dark"])})
+
+    async def handle_withdraw(req):
+        cfg = await get_cfg()
+        user = await resolve_api_user(req, bot_app)
+        body = await req.json()
+        amt = float(body.get("amount_dark") or 0)
+        wallet = str(body.get("ton_wallet") or "").strip()
+        min_wd = float(cfg.get("min_withdrawal", "1000"))
+        if not valid_ton_wallet(wallet):
+            return web.json_response({"error": "Invalid TON wallet address"}, status=400)
+        if amt < min_wd:
+            return web.json_response({"error": f"Minimum withdrawal is {min_wd} DARK"}, status=400)
+        if amt > float(user["balance_dark"]):
+            return web.json_response({"error": "Insufficient balance"}, status=400)
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute(
+                "UPDATE users SET balance_dark=balance_dark-?, ton_wallet=? WHERE tg_id=?",
+                (amt, wallet, user["tg_id"]),
+            )
+            cur = await db.execute(
+                "INSERT INTO withdrawals (user_tg_id, amount_dark, ton_wallet, status, created_at) VALUES (?,?,?,'pending',?)",
+                (user["tg_id"], amt, wallet, now_ts()),
+            )
+            wd_id = cur.lastrowid
+            await db.commit()
+        kb = InlineKeyboardMarkup(
+            [[
+                InlineKeyboardButton("✅ انجام شد", callback_data=f"wd_done:{wd_id}"),
+                InlineKeyboardButton("❌ رد و بازگشت", callback_data=f"wd_reject:{wd_id}"),
+            ]]
+        )
+        await bot_app.bot.send_message(
+            chat_id=ADMIN_ID,
+            text=f"💸 <b>درخواست برداشت جدید #{wd_id}</b>\n\n"
+                 f"👤 {user['first_name']} (<code>{user['tg_id']}</code>)\n"
+                 f"💰 مقدار: <b>{amt} DARK</b>\n"
+                 f"💼 کیف پول TON:\n<code>{wallet}</code>",
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
+        return web.json_response({"ok": True, "id": wd_id})
+
+    app.router.add_get("/", handle_index)
+    app.router.add_get("/health", handle_health)
+    app.router.add_get("/keepalive", handle_health)
+    app.router.add_get("/api/state", handle_state)
+    app.router.add_post("/api/lang", handle_lang)
+    app.router.add_post("/api/verify_channels", handle_verify_channels)
+    app.router.add_get("/api/captcha", handle_captcha_get)
+    app.router.add_post("/api/captcha", handle_captcha_post)
+    app.router.add_post("/api/miner/start", handle_miner_start)
+    app.router.add_post("/api/miner/claim", handle_miner_claim)
+    app.router.add_post("/api/tasks/daily", handle_daily)
+    app.router.add_post("/api/tasks/claim", handle_task_claim)
+    app.router.add_post("/api/withdraw", handle_withdraw)
+    return app
+
+
+# ============================================================
+# BACKGROUND LOOPS: 5-MIN RENDER KEEP-ALIVE + 12-HOUR AUTO BACKUP
+# ============================================================
+async def keepalive_loop():
+    """Sends a strong keep-alive ping every 5 minutes (300s) so Render never sleeps."""
+    target = f"{APP_URL}/keepalive" if APP_URL else f"http://127.0.0.1:{PORT}/keepalive"
+    while True:
+        await asyncio.sleep(300)
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(target, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                    logger.info("Keep-alive ping -> %s (%s)", target, resp.status)
+            cfg = await get_cfg()
+            await set_cfg("keepalive_count", str(int(cfg.get("keepalive_count", "0")) + 1))
+        except Exception as e:
+            logger.warning("Keep-alive ping error: %s", e)
+
+
+async def auto_backup_loop(bot_app: Application):
+    """Automatically sends full JSON backup of all users & bot state to Admin every 12 hours."""
+    while True:
+        await asyncio.sleep(600)
+        try:
+            cfg = await get_cfg()
+            hours = max(1.0, float(cfg.get("backup_hours", "12")))
+            last_ts = float(cfg.get("last_backup_ts", "0"))
+            if now_ts() - last_ts >= hours * 3600:
+                raw, u_cnt, supply = await build_backup_json()
+                bio = io.BytesIO(raw.encode("utf-8"))
+                bio.name = f"dark-auto-backup-{datetime.now().strftime('%Y%m%d-%H%M')}.json"
+                await bot_app.bot.send_document(
+                    chat_id=ADMIN_ID,
+                    document=bio,
+                    caption=f"🕛 بکاپ خودکار ۱۲ ساعته ایردراپ دارک\n👥 کاربران: {u_cnt}\n💎 موجودی کل: {supply:.2f} DARK",
+                )
+                await set_cfg("last_backup_ts", str(now_ts()))
+                logger.info("12h auto backup delivered to admin %s", ADMIN_ID)
+        except Exception as e:
+            logger.warning("Auto backup failed: %s", e)
+
+
+async def main():
+    global BOT_USERNAME
+    if not BOT_TOKEN:
+        raise RuntimeError("Missing BOT_TOKEN environment variable! Set BOT_TOKEN in Render Environment.")
+
+    await init_db()
+    bot_app = Application.builder().token(BOT_TOKEN).build()
+    bot_app.add_handler(CommandHandler("start", cmd_start))
+    bot_app.add_handler(CommandHandler("admin", cmd_admin))
+    bot_app.add_handler(CallbackQueryHandler(on_callback))
+    bot_app.add_handler(MessageHandler(filters.Document.ALL, on_admin_document))
+    bot_app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_admin_text))
+
+    await bot_app.initialize()
+    me = await bot_app.bot.get_me()
+    BOT_USERNAME = me.username or "DarkAirdropBot"
+    await bot_app.start()
+    await bot_app.updater.start_polling(drop_pending_updates=True)
+
+    web_app = build_web_app(bot_app)
+    runner = web.AppRunner(web_app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    logger.info("Dark Airdrop running on port %s as @%s", PORT, BOT_USERNAME)
+
+    bg_tasks = [
+        asyncio.create_task(keepalive_loop()),
+        asyncio.create_task(auto_backup_loop(bot_app)),
+    ]
+
+    try:
+        await asyncio.Event().wait()
+    finally:
+        for t in bg_tasks:
+            t.cancel()
+        await runner.cleanup()
+        await bot_app.updater.stop()
+        await bot_app.stop()
+        await bot_app.shutdown()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
